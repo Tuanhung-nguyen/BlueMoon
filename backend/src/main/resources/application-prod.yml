@@ -1,0 +1,11 @@
+# Profile PROD: Kết nối MySQL Online tập trung (đọc từ biến môi trường / .env)
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
