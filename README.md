@@ -30,7 +30,10 @@ MySQL sẽ chạy tại `localhost:3306` (database: `bluemoon_db`, user: `root`,
 ### 2. Chạy Backend (Spring Boot)
 ```bash
 cd backend
-mvn spring-boot:run
+# Windows (không cần cài sẵn Maven):
+.\mvnw.cmd spring-boot:run
+# macOS / Linux:
+./mvnw spring-boot:run
 ```
 Mặc định chạy profile `dev` (trỏ tới Docker MySQL local) tại `http://localhost:8080`.
 Để chạy kết nối DB Online chung (`prod`), tạo file `.env` từ `.env.example` và chạy với `-Dspring-boot.run.profiles=prod`.
