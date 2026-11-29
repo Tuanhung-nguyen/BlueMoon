@@ -3,6 +3,9 @@
 -- Seed Data (Sample Admin, Apartments, Residents, Vehicles, Fees)
 -- ============================================================
 
+SET NAMES utf8mb4;
+SET CHARACTER SET utf8mb4;
+
 USE bluemoon_db;
 
 -- 1. Tài khoản mẫu (Mật khẩu mặc định cho cả 2 tài khoản là: admin123 - đã mã hóa BCrypt)
