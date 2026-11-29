@@ -103,7 +103,10 @@ docker-compose up -d
 ### Bước 2: Chạy Backend (Spring Boot)
 ```bash
 cd backend
-mvn spring-boot:run
+# Windows (không cần cài Maven):
+.\mvnw.cmd spring-boot:run
+# macOS / Linux:
+./mvnw spring-boot:run
 ```
 * Chạy tại `http://localhost:8080` (mặc định dùng `application-dev.yml` kết nối vào Docker).
 * Tài khoản seed mẫu: `admin` / `admin123` và `bqt01` / `admin123`.
