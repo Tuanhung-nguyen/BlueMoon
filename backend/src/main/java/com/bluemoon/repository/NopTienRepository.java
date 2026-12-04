@@ -1,7 +1,10 @@
 package com.bluemoon.repository;
 
+import com.bluemoon.common.enums.PaymentStatus;
 import com.bluemoon.entity.NopTien;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -15,6 +18,26 @@ public interface NopTienRepository extends JpaRepository<NopTien, Long> {
     Optional<NopTien> findByKhoanThuIdAndCanHoId(Long khoanThuId, Long canHoId);
 
     // === TV4: STATISTICS QUERIES ===
+    @Query("SELECT SUM(nt.soTienPhaiNop), SUM(nt.soTienDaNop) FROM NopTien nt WHERE nt.khoanThu.thangNam = :thangNam")
+    List<Object[]> sumAmountsByThangNam(@Param("thangNam") String thangNam);
+
+    @Query("SELECT SUM(nt.soTienPhaiNop - nt.soTienDaNop), COUNT(DISTINCT nt.canHo.id) FROM NopTien nt WHERE nt.khoanThu.thangNam = :thangNam AND nt.trangThai = :chuaNop AND nt.soTienPhaiNop > nt.soTienDaNop")
+    List<Object[]> sumUnpaidDebtByThangNam(@Param("thangNam") String thangNam, @Param("chuaNop") PaymentStatus chuaNop);
+
+    @Query("SELECT kt.nhomPhi, SUM(nt.soTienPhaiNop), SUM(nt.soTienDaNop) FROM NopTien nt JOIN nt.khoanThu kt WHERE kt.thangNam = :thangNam GROUP BY kt.nhomPhi")
+    List<Object[]> sumRevenueByGroupAndThangNam(@Param("thangNam") String thangNam);
+
+    @Query("SELECT kt.nhomPhi, SUM(nt.soTienPhaiNop - nt.soTienDaNop), COUNT(nt.id) FROM NopTien nt JOIN nt.khoanThu kt WHERE kt.thangNam = :thangNam AND nt.trangThai = :chuaNop AND nt.soTienPhaiNop > nt.soTienDaNop GROUP BY kt.nhomPhi")
+    List<Object[]> sumUnpaidByGroupAndThangNam(@Param("thangNam") String thangNam, @Param("chuaNop") PaymentStatus chuaNop);
+
+    @Query("SELECT kt.nhomPhi, COUNT(nt.id) FROM NopTien nt JOIN nt.khoanThu kt WHERE kt.thangNam = :thangNam AND nt.trangThai = :daNop GROUP BY kt.nhomPhi")
+    List<Object[]> countPaidByGroupAndThangNam(@Param("thangNam") String thangNam, @Param("daNop") PaymentStatus daNop);
+
+    @Query("SELECT nt FROM NopTien nt JOIN FETCH nt.khoanThu kt JOIN FETCH nt.canHo ch WHERE kt.thangNam = :thangNam AND nt.trangThai = :chuaNop AND nt.soTienPhaiNop > nt.soTienDaNop ORDER BY ch.maPhong ASC, kt.id ASC")
+    List<NopTien> findUnpaidDetailedByThangNam(@Param("thangNam") String thangNam, @Param("chuaNop") PaymentStatus chuaNop);
+
+    @Query("SELECT nt FROM NopTien nt JOIN FETCH nt.khoanThu kt JOIN FETCH nt.canHo ch WHERE kt.id IN :khoanThuIds")
+    List<NopTien> findDetailedByKhoanThuIdIn(@Param("khoanThuIds") List<Long> khoanThuIds);
 
     // === TV5: SERVICES V2 QUERIES ===
 }
