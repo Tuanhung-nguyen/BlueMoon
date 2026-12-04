@@ -10,8 +10,8 @@ USE bluemoon_db;
 
 -- 1. Tài khoản mẫu (Mật khẩu mặc định cho cả 2 tài khoản là: admin123 - đã mã hóa BCrypt)
 INSERT INTO tai_khoan (username, password, full_name, email, phone, role) VALUES
-('admin', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Trưởng Ban Quản Trị', 'admin@bluemoon.vn', '0901234567', 'ADMIN'),
-('bqt01', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Nguyễn Văn Kế Toán', 'ketoan@bluemoon.vn', '0907654321', 'BAN_QUAN_TRI');
+('admin', '$2a$10$/H2Eue55nigrCSgXm2Xm4.2rreXctgbwRahZWLitfaYjikYctWf2q', 'Trưởng Ban Quản Trị', 'admin@bluemoon.vn', '0901234567', 'ADMIN'),
+('bqt01', '$2a$10$/H2Eue55nigrCSgXm2Xm4.2rreXctgbwRahZWLitfaYjikYctWf2q', 'Nguyễn Văn Kế Toán', 'ketoan@bluemoon.vn', '0907654321', 'BAN_QUAN_TRI');
 
 -- 2. Căn hộ mẫu (khớp kiến trúc 30 tầng BlueMoon)
 INSERT INTO can_ho (ma_phong, tang, dien_tich, loai_can_ho, trang_thai) VALUES
