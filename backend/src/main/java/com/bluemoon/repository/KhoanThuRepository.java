@@ -1,8 +1,11 @@
 package com.bluemoon.repository;
 
+import com.bluemoon.common.enums.FeeCategory;
 import com.bluemoon.common.enums.FeeGroup;
 import com.bluemoon.entity.KhoanThu;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -12,6 +15,19 @@ import java.util.Optional;
 public interface KhoanThuRepository extends JpaRepository<KhoanThu, Long> {
     // === TV3: FEE QUERIES ===
     List<KhoanThu> findByThangNam(String thangNam);
+
+    @Query("""
+            SELECT k FROM KhoanThu k
+            WHERE (:thangNam IS NULL OR :thangNam = '' OR k.thangNam = :thangNam)
+              AND (:loaiKhoanThu IS NULL OR k.loaiKhoanThu = :loaiKhoanThu)
+              AND (:nhomPhi IS NULL OR k.nhomPhi = :nhomPhi)
+            ORDER BY k.thangNam DESC, k.id DESC
+            """)
+    List<KhoanThu> searchFees(
+            @Param("thangNam") String thangNam,
+            @Param("loaiKhoanThu") FeeCategory loaiKhoanThu,
+            @Param("nhomPhi") FeeGroup nhomPhi
+    );
 
     // === TV4: STATISTICS QUERIES ===
 
