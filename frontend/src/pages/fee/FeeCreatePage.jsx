@@ -10,20 +10,28 @@ import {
   Select,
   Space,
   Table,
+  Tabs,
   Tag,
   Tooltip,
   message,
 } from 'antd';
 import {
+  CarOutlined,
   DeleteOutlined,
+  DollarOutlined,
   EditOutlined,
+  FileAddOutlined,
   PlusOutlined,
   ReloadOutlined,
   SearchOutlined,
+  ThunderboltOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import PageHeader from '../../components/PageHeader';
 import axiosClient from '../../api/axiosClient';
+import VehicleManagementPage from '../servicesv2/VehicleManagementPage';
+import UtilityImportPage from '../servicesv2/UtilityImportPage';
 
 const FEE_CATEGORY_META = {
   BAT_BUOC: { label: 'Bắt buộc', color: 'blue' },
@@ -40,12 +48,20 @@ const FEE_GROUP_META = {
   INTERNET: { label: 'Internet', color: 'magenta' },
 };
 
+const V2_GROUPS = new Set(['GUI_XE', 'DIEN', 'NUOC', 'INTERNET']);
+const VALID_TABS = new Set(['fees', 'vehicles', 'utilities']);
+
 function formatCurrency(value) {
   if (value == null) return '0 đ';
   return `${Number(value).toLocaleString('vi-VN')} đ`;
 }
 
 export default function FeeCreatePage() {
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const activeTab = VALID_TABS.has(tabParam) ? tabParam : 'fees';
+
   const [fees, setFees] = useState([]);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -60,6 +76,15 @@ export default function FeeCreatePage() {
 
   const [form] = Form.useForm();
   const selectedCategory = Form.useWatch('loaiKhoanThu', form);
+  const selectedGroup = Form.useWatch('nhomPhi', form);
+
+  const handleTabChange = (key) => {
+    if (key === 'fees') {
+      setSearchParams({});
+    } else {
+      setSearchParams({ tab: key });
+    }
+  };
 
   const fetchFees = useCallback(async (overrideFilters) => {
     const active = overrideFilters || filters;
@@ -154,6 +179,15 @@ export default function FeeCreatePage() {
     fetchFees(empty);
   };
 
+  const renderUnitPrice = (val, record) => {
+    if (record.loaiKhoanThu === 'TU_NGUYEN') return 'Tự nguyện';
+    if (record.nhomPhi === 'GUI_XE') return '70k / 1.2tr (theo xe)';
+    if (record.nhomPhi === 'DIEN' || record.nhomPhi === 'NUOC' || record.nhomPhi === 'INTERNET') {
+      return 'Thu hộ theo bảng kê';
+    }
+    return `${formatCurrency(val)} / m²`;
+  };
+
   const columns = [
     { title: 'ID', dataIndex: 'id', width: 65 },
     { title: 'Tên khoản thu', dataIndex: 'tenKhoanThu' },
@@ -176,11 +210,10 @@ export default function FeeCreatePage() {
       },
     },
     {
-      title: 'Đơn giá',
+      title: 'Đơn giá / Cách tính',
       dataIndex: 'donGia',
       align: 'right',
-      render: (val, record) =>
-        record.loaiKhoanThu === 'TU_NGUYEN' ? 'Tự nguyện' : `${formatCurrency(val)} / m²`,
+      render: renderUnitPrice,
     },
     { title: 'Tháng/Năm', dataIndex: 'thangNam', width: 105 },
     {
@@ -200,16 +233,27 @@ export default function FeeCreatePage() {
     },
     {
       title: 'Thao tác',
-      width: 110,
+      width: 155,
       render: (_, record) => {
         const hasPaid = record.soHoDaNop > 0;
         return (
           <Space>
-            <Button
-              size="small"
-              icon={<EditOutlined />}
-              onClick={() => openEditModal(record)}
-            />
+            <Tooltip title="Thu tiền / Xem công nợ">
+              <Button
+                size="small"
+                type="primary"
+                ghost
+                icon={<DollarOutlined />}
+                onClick={() => navigate(`/payments?khoanThuId=${record.id}`)}
+              />
+            </Tooltip>
+            <Tooltip title="Sửa khoản thu">
+              <Button
+                size="small"
+                icon={<EditOutlined />}
+                onClick={() => openEditModal(record)}
+              />
+            </Tooltip>
             <Tooltip title={hasPaid ? 'Không thể xóa khi đã có hộ nộp tiền' : 'Xóa khoản thu'}>
               <Popconfirm
                 title="Xác nhận xóa khoản thu này?"
@@ -233,55 +277,53 @@ export default function FeeCreatePage() {
     },
   ];
 
-  return (
-    <div>
-      <PageHeader
-        title="Quản lý & Tạo Khoản thu"
-        subtitle="Tạo đợt thu phí định kỳ / đóng góp và tự động sinh công nợ cho căn hộ đang ở (TV3 - fee)"
-        extra={
-          <Button type="primary" icon={<PlusOutlined />} onClick={openCreateModal}>
-            Tạo khoản thu mới
-          </Button>
-        }
-      />
+  const isEditingV2 = Boolean(editingFee && V2_GROUPS.has(selectedGroup));
 
-      <Space wrap style={{ marginBottom: 16 }}>
-        <Input
-          placeholder="Tháng năm (VD: 2026-11)"
-          value={filters.thangNam}
-          onChange={(e) => setFilters((prev) => ({ ...prev, thangNam: e.target.value }))}
-          style={{ width: 180 }}
-          allowClear
-        />
-        <Select
-          placeholder="Loại khoản thu"
-          value={filters.loaiKhoanThu}
-          onChange={(val) => setFilters((prev) => ({ ...prev, loaiKhoanThu: val }))}
-          style={{ width: 160 }}
-          allowClear
-          options={[
-            { value: 'BAT_BUOC', label: 'Bắt buộc' },
-            { value: 'TU_NGUYEN', label: 'Tự nguyện' },
-          ]}
-        />
-        <Select
-          placeholder="Nhóm phí"
-          value={filters.nhomPhi}
-          onChange={(val) => setFilters((prev) => ({ ...prev, nhomPhi: val }))}
-          style={{ width: 160 }}
-          allowClear
-          options={Object.entries(FEE_GROUP_META).map(([value, meta]) => ({
-            value,
-            label: meta.label,
-          }))}
-        />
-        <Button type="primary" icon={<SearchOutlined />} onClick={() => fetchFees()}>
-          Lọc
+  const feeListContent = (
+    <>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
+        <Space wrap>
+          <Input
+            placeholder="Tháng năm (VD: 2026-11)"
+            value={filters.thangNam}
+            onChange={(e) => setFilters((prev) => ({ ...prev, thangNam: e.target.value }))}
+            style={{ width: 180 }}
+            allowClear
+          />
+          <Select
+            placeholder="Loại khoản thu"
+            value={filters.loaiKhoanThu}
+            onChange={(val) => setFilters((prev) => ({ ...prev, loaiKhoanThu: val }))}
+            style={{ width: 160 }}
+            allowClear
+            options={[
+              { value: 'BAT_BUOC', label: 'Bắt buộc' },
+              { value: 'TU_NGUYEN', label: 'Tự nguyện' },
+            ]}
+          />
+          <Select
+            placeholder="Nhóm phí"
+            value={filters.nhomPhi}
+            onChange={(val) => setFilters((prev) => ({ ...prev, nhomPhi: val }))}
+            style={{ width: 160 }}
+            allowClear
+            options={Object.entries(FEE_GROUP_META).map(([value, meta]) => ({
+              value,
+              label: meta.label,
+            }))}
+          />
+          <Button type="primary" icon={<SearchOutlined />} onClick={() => fetchFees()}>
+            Lọc
+          </Button>
+          <Button icon={<ReloadOutlined />} onClick={handleResetFilters}>
+            Đặt lại
+          </Button>
+        </Space>
+
+        <Button type="primary" icon={<PlusOutlined />} onClick={openCreateModal}>
+          Tạo khoản thu mới
         </Button>
-        <Button icon={<ReloadOutlined />} onClick={handleResetFilters}>
-          Đặt lại
-        </Button>
-      </Space>
+      </div>
 
       <Table
         rowKey="id"
@@ -289,6 +331,54 @@ export default function FeeCreatePage() {
         dataSource={fees}
         columns={columns}
         pagination={{ pageSize: 10 }}
+      />
+    </>
+  );
+
+  return (
+    <div>
+      <PageHeader
+        title="Quản lý Khoản thu & Dịch vụ (v1.0 + v2.0)"
+        subtitle="Gộp toàn bộ phí dịch vụ, quản lý, đóng góp (TV3) cùng phí gửi xe máy/ô tô và thu hộ điện/nước/internet (TV5)"
+        extra={
+          <Button icon={<DollarOutlined />} onClick={() => navigate('/payments')}>
+            Đi tới Thu phí & Công nợ
+          </Button>
+        }
+      />
+
+      <Tabs
+        activeKey={activeTab}
+        onChange={handleTabChange}
+        items={[
+          {
+            key: 'fees',
+            label: (
+              <span>
+                <FileAddOutlined /> Khoản thu tổng hợp (7 nhóm phí)
+              </span>
+            ),
+            children: feeListContent,
+          },
+          {
+            key: 'vehicles',
+            label: (
+              <span>
+                <CarOutlined /> Phương tiện & Phí gửi xe (Xe máy / Ô tô)
+              </span>
+            ),
+            children: <VehicleManagementPage embedded onFeeUpdated={fetchFees} />,
+          },
+          {
+            key: 'utilities',
+            label: (
+              <span>
+                <ThunderboltOutlined /> Thu hộ Điện / Nước / Internet
+              </span>
+            ),
+            children: <UtilityImportPage embedded onFeeUpdated={fetchFees} />,
+          },
+        ]}
       />
 
       <Modal
@@ -326,11 +416,19 @@ export default function FeeCreatePage() {
               style={{ width: 220 }}
             >
               <Select
-                options={[
-                  { value: 'DICH_VU', label: 'Phí dịch vụ (DICH_VU)' },
-                  { value: 'QUAN_LY', label: 'Phí quản lý (QUAN_LY)' },
-                  { value: 'DONG_GOP', label: 'Đóng góp (DONG_GOP)' },
-                ]}
+                disabled={isEditingV2}
+                options={
+                  isEditingV2
+                    ? Object.entries(FEE_GROUP_META).map(([value, meta]) => ({
+                        value,
+                        label: `${meta.label} (${value})`,
+                      }))
+                    : [
+                        { value: 'DICH_VU', label: 'Phí dịch vụ (DICH_VU)' },
+                        { value: 'QUAN_LY', label: 'Phí quản lý (QUAN_LY)' },
+                        { value: 'DONG_GOP', label: 'Đóng góp (DONG_GOP)' },
+                      ]
+                }
               />
             </Form.Item>
 
@@ -341,6 +439,7 @@ export default function FeeCreatePage() {
               style={{ width: 220 }}
             >
               <Select
+                disabled={isEditingV2}
                 options={[
                   { value: 'BAT_BUOC', label: 'Bắt buộc' },
                   { value: 'TU_NGUYEN', label: 'Tự nguyện' },
@@ -355,7 +454,9 @@ export default function FeeCreatePage() {
             rules={[
               {
                 validator: (_, val) => {
-                  if (selectedCategory === 'TU_NGUYEN') return Promise.resolve();
+                  if (selectedCategory === 'TU_NGUYEN' || V2_GROUPS.has(selectedGroup)) {
+                    return Promise.resolve();
+                  }
                   if (val == null || Number(val) <= 0) {
                     return Promise.reject(new Error('Đơn giá phải lớn hơn 0'));
                   }
@@ -368,7 +469,7 @@ export default function FeeCreatePage() {
               style={{ width: '100%' }}
               min={0}
               step={1000}
-              disabled={selectedCategory === 'TU_NGUYEN'}
+              disabled={selectedCategory === 'TU_NGUYEN' || V2_GROUPS.has(selectedGroup)}
               formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
               parser={(v) => v?.replace(/,/g, '')}
             />

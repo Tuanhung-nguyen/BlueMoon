@@ -95,7 +95,10 @@ public class FeeService {
 
         KhoanThu updated = khoanThuRepository.save(khoanThu);
 
-        if (!hasPaid && pricingOrTypeChanged) {
+        if (!hasPaid && pricingOrTypeChanged
+                && (updated.getNhomPhi() == FeeGroup.DICH_VU
+                || updated.getNhomPhi() == FeeGroup.QUAN_LY
+                || updated.getNhomPhi() == FeeGroup.DONG_GOP)) {
             List<NopTien> payments = nopTienRepository.findByKhoanThuId(id);
             for (NopTien payment : payments) {
                 payment.setSoTienPhaiNop(
@@ -134,9 +137,8 @@ public class FeeService {
         if (request.getNhomPhi() == FeeGroup.DONG_GOP && request.getLoaiKhoanThu() != FeeCategory.TU_NGUYEN) {
             throw new IllegalArgumentException("Nhóm phí Đóng góp (DONG_GOP) phải có loại khoản thu Tự nguyện (TU_NGUYEN)");
         }
-        if ((request.getNhomPhi() == FeeGroup.DICH_VU || request.getNhomPhi() == FeeGroup.QUAN_LY)
-                && request.getLoaiKhoanThu() != FeeCategory.BAT_BUOC) {
-            throw new IllegalArgumentException("Phí Dịch vụ / Quản lý phải có loại khoản thu Bắt buộc (BAT_BUOC)");
+        if (request.getNhomPhi() != FeeGroup.DONG_GOP && request.getLoaiKhoanThu() != FeeCategory.BAT_BUOC) {
+            throw new IllegalArgumentException("Nhóm phí này phải có loại khoản thu Bắt buộc (BAT_BUOC)");
         }
 
         if (request.getLoaiKhoanThu() == FeeCategory.TU_NGUYEN) {
@@ -144,8 +146,12 @@ public class FeeService {
         }
 
         BigDecimal donGia = request.getDonGia() != null ? request.getDonGia() : BigDecimal.ZERO;
-        if (donGia.compareTo(BigDecimal.ZERO) <= 0) {
+        if ((request.getNhomPhi() == FeeGroup.DICH_VU || request.getNhomPhi() == FeeGroup.QUAN_LY)
+                && donGia.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Đơn giá cho khoản thu bắt buộc phải lớn hơn 0");
+        }
+        if (donGia.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Đơn giá không được âm");
         }
         return donGia.setScale(2, RoundingMode.HALF_UP);
     }

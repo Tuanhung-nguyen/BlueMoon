@@ -49,7 +49,7 @@ const getCurrentMonth = () => {
   return `${y}-${m}`;
 };
 
-export default function UtilityImportPage() {
+export default function UtilityImportPage({ embedded = false, onFeeUpdated } = {}) {
   const [bills, setBills] = useState([]);
   const [apartments, setApartments] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -162,6 +162,7 @@ export default function UtilityImportPage() {
       setThangNam(values.thangNam);
       setNhomPhi(values.nhomPhi);
       fetchUtilities(values.thangNam, values.nhomPhi);
+      if (onFeeUpdated) onFeeUpdated();
     } catch (err) {
       if (err?.errorFields) return;
       message.error(err.response?.data?.message || 'Import bảng kê thất bại');
@@ -236,15 +237,26 @@ export default function UtilityImportPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Nhập / Import Thu hộ Điện, Nước, Internet (v2.0)"
-        subtitle="Phân hệ TV5 (servicesv2) — Nhập bảng kê thu hộ theo tháng vào công nợ căn hộ"
-        extra={
+      {!embedded ? (
+        <PageHeader
+          title="Nhập / Import Thu hộ Điện, Nước, Internet (v2.0)"
+          subtitle="Phân hệ TV5 (servicesv2) — Nhập bảng kê thu hộ theo tháng vào công nợ căn hộ"
+          extra={
+            <Button type="primary" icon={<ImportOutlined />} onClick={openImportModal}>
+              Nhập / Import bảng kê
+            </Button>
+          }
+        />
+      ) : (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
+          <Typography.Text type="secondary">
+            Quản lý & import bảng kê thu hộ hàng tháng: <Tag color="gold">Điện</Tag> <Tag color="blue">Nước</Tag> <Tag color="purple">Internet</Tag>
+          </Typography.Text>
           <Button type="primary" icon={<ImportOutlined />} onClick={openImportModal}>
             Nhập / Import bảng kê
           </Button>
-        }
-      />
+        </div>
+      )}
 
       <Row gutter={16} style={{ marginBottom: 16 }}>
         <Col xs={24} sm={6}>

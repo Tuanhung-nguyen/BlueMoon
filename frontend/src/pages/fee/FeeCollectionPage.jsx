@@ -24,6 +24,7 @@ import {
   SearchOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { useSearchParams } from 'react-router-dom';
 import PageHeader from '../../components/PageHeader';
 import axiosClient from '../../api/axiosClient';
 
@@ -32,14 +33,14 @@ const PAYMENT_STATUS_META = {
   DA_NOP: { label: 'Đã nộp', color: 'green' },
 };
 
-const FEE_GROUP_LABELS = {
-  DICH_VU: 'Dịch vụ',
-  QUAN_LY: 'Quản lý',
-  DONG_GOP: 'Đóng góp',
-  GUI_XE: 'Gửi xe',
-  DIEN: 'Điện',
-  NUOC: 'Nước',
-  INTERNET: 'Internet',
+const FEE_GROUP_META = {
+  DICH_VU: { label: 'Dịch vụ', color: 'cyan' },
+  QUAN_LY: { label: 'Quản lý', color: 'geekblue' },
+  DONG_GOP: { label: 'Đóng góp', color: 'purple' },
+  GUI_XE: { label: 'Gửi xe', color: 'orange' },
+  DIEN: { label: 'Điện', color: 'gold' },
+  NUOC: { label: 'Nước', color: 'blue' },
+  INTERNET: { label: 'Internet', color: 'magenta' },
 };
 
 function formatCurrency(value) {
@@ -48,13 +49,19 @@ function formatCurrency(value) {
 }
 
 export default function FeeCollectionPage() {
+  const [searchParams] = useSearchParams();
+  const initialKhoanThuId = searchParams.get('khoanThuId');
+  const initialNhomPhi = searchParams.get('nhomPhi');
+  const initialThangNam = searchParams.get('thangNam');
+
   const [payments, setPayments] = useState([]);
   const [feeOptions, setFeeOptions] = useState([]);
   const [loading, setLoading] = useState(false);
 
   const [filters, setFilters] = useState({
-    thangNam: '',
-    khoanThuId: undefined,
+    thangNam: initialThangNam || '',
+    khoanThuId: initialKhoanThuId ? Number(initialKhoanThuId) : undefined,
+    nhomPhi: initialNhomPhi || undefined,
     maPhong: '',
     trangThai: undefined,
   });
@@ -82,6 +89,7 @@ export default function FeeCollectionPage() {
       const params = {};
       if (active.thangNam?.trim()) params.thangNam = active.thangNam.trim();
       if (active.khoanThuId) params.khoanThuId = active.khoanThuId;
+      if (active.nhomPhi) params.nhomPhi = active.nhomPhi;
       if (active.maPhong?.trim()) params.maPhong = active.maPhong.trim();
       if (active.trangThai) params.trangThai = active.trangThai;
 
@@ -139,7 +147,7 @@ export default function FeeCollectionPage() {
   };
 
   const handleResetFilters = () => {
-    const empty = { thangNam: '', khoanThuId: undefined, maPhong: '', trangThai: undefined };
+    const empty = { thangNam: '', khoanThuId: undefined, nhomPhi: undefined, maPhong: '', trangThai: undefined };
     setFilters(empty);
     fetchPayments(empty);
   };
@@ -158,8 +166,11 @@ export default function FeeCollectionPage() {
     {
       title: 'Nhóm',
       dataIndex: 'nhomPhi',
-      width: 100,
-      render: (val) => FEE_GROUP_LABELS[val] || val,
+      width: 110,
+      render: (val) => {
+        const meta = FEE_GROUP_META[val] || { label: val, color: 'default' };
+        return <Tag color={meta.color}>{meta.label}</Tag>;
+      },
     },
     { title: 'Tháng', dataIndex: 'thangNam', width: 90 },
     {
@@ -270,6 +281,17 @@ export default function FeeCollectionPage() {
           options={feeOptions.map((f) => ({
             value: f.id,
             label: `${f.tenKhoanThu} (${f.thangNam})`,
+          }))}
+        />
+        <Select
+          placeholder="Nhóm phí"
+          value={filters.nhomPhi}
+          onChange={(val) => setFilters((prev) => ({ ...prev, nhomPhi: val }))}
+          style={{ width: 150 }}
+          allowClear
+          options={Object.entries(FEE_GROUP_META).map(([value, meta]) => ({
+            value,
+            label: meta.label,
           }))}
         />
         <Input

@@ -1,6 +1,7 @@
 package com.bluemoon.modules.fee.controller;
 
 import com.bluemoon.common.ApiResponse;
+import com.bluemoon.common.enums.FeeGroup;
 import com.bluemoon.common.enums.PaymentStatus;
 import com.bluemoon.modules.fee.dto.PayRequest;
 import com.bluemoon.modules.fee.dto.PaymentResponse;
@@ -29,11 +30,12 @@ public class PaymentController {
     public ResponseEntity<ApiResponse<List<PaymentResponse>>> getPayments(
             @RequestParam(required = false) String thangNam,
             @RequestParam(required = false) Long khoanThuId,
+            @RequestParam(required = false) FeeGroup nhomPhi,
             @RequestParam(required = false) String maPhong,
             @RequestParam(required = false) PaymentStatus trangThai
     ) {
         return ResponseEntity.ok(ApiResponse.success(
-                paymentService.getPayments(thangNam, khoanThuId, maPhong, trangThai)
+                paymentService.getPayments(thangNam, khoanThuId, nhomPhi, maPhong, trangThai)
         ));
     }
 

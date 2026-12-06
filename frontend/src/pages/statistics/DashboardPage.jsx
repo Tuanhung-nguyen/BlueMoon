@@ -21,9 +21,11 @@ import {
   CheckCircleOutlined,
   DollarOutlined,
   ExclamationCircleOutlined,
+  FileAddOutlined,
   HomeOutlined,
   ReloadOutlined,
   TeamOutlined,
+  ThunderboltOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import axiosClient from '../../api/axiosClient';
@@ -112,6 +114,33 @@ export default function DashboardPage() {
     if (!summary || !summary.tongCanHo) return 0;
     return Math.round((summary.canHoDangO / summary.tongCanHo) * 100);
   }, [summary]);
+
+  const feeBreakdown = useMemo(() => {
+    const byGroup = Object.fromEntries(
+      (revenueByGroup || []).map((item) => [item.nhomPhi, item])
+    );
+    const sumGroups = (groups) =>
+      groups.reduce(
+        (acc, g) => {
+          const item = byGroup[g];
+          return {
+            phaiThu: acc.phaiThu + Number(item?.tongPhaiThu || 0),
+            daThu: acc.daThu + Number(item?.tongDaThu || 0),
+            conNo: acc.conNo + Number(item?.tongConNo || 0),
+          };
+        },
+        { phaiThu: 0, daThu: 0, conNo: 0 }
+      );
+
+    return {
+      v1: sumGroups(['DICH_VU', 'QUAN_LY', 'DONG_GOP']),
+      parking: sumGroups(['GUI_XE']),
+      utilities: sumGroups(['DIEN', 'NUOC', 'INTERNET']),
+      dien: sumGroups(['DIEN']),
+      nuoc: sumGroups(['NUOC']),
+      internet: sumGroups(['INTERNET']),
+    };
+  }, [revenueByGroup]);
 
   const unpaidColumns = [
     {
@@ -214,6 +243,38 @@ export default function DashboardPage() {
           <Progress percent={Number(rate || 0)} size="small" />
         ),
     },
+    {
+      title: 'Thao tác',
+      key: 'action',
+      width: 145,
+      align: 'right',
+      render: (_, record) => {
+        const feeTab =
+          record.nhomPhi === 'GUI_XE'
+            ? 'vehicles'
+            : record.nhomPhi === 'DIEN' || record.nhomPhi === 'NUOC' || record.nhomPhi === 'INTERNET'
+              ? 'utilities'
+              : 'fees';
+        return (
+          <Space size={4}>
+            <Button
+              size="small"
+              type="link"
+              onClick={() => navigate(`/fees?tab=${feeTab}`)}
+            >
+              Quản lý
+            </Button>
+            <Button
+              size="small"
+              type="link"
+              onClick={() => navigate(`/payments?nhomPhi=${record.nhomPhi}${thangNam ? `&thangNam=${thangNam}` : ''}`)}
+            >
+              Thu tiền
+            </Button>
+          </Space>
+        );
+      },
+    },
   ];
 
   return (
@@ -303,7 +364,7 @@ export default function DashboardPage() {
           </Col>
 
           <Col xs={24} sm={12} lg={6}>
-            <Card hoverable style={{ height: '100%' }}>
+            <Card hoverable style={{ height: '100%' }} onClick={() => navigate('/fees?tab=vehicles')}>
               <Statistic
                 title="Phương tiện đang gửi (v2)"
                 value={summary?.tongPhuongTien ?? 0}
@@ -352,6 +413,89 @@ export default function DashboardPage() {
             </Card>
           </Col>
         </Row>
+
+        <Card
+          size="small"
+          style={{ marginTop: 16 }}
+          title={`Trung tâm Thu phí & Dịch vụ gộp (v1.0 + v2.0 — Kỳ ${thangNam || '...'})`}
+          extra={
+            <Space>
+              <Button size="small" onClick={() => navigate('/fees')}>
+                Mở Khoản thu & Dịch vụ
+              </Button>
+              <Button size="small" type="primary" onClick={() => navigate('/payments')}>
+                Thu phí & Gạch nợ
+              </Button>
+            </Space>
+          }
+        >
+          <Row gutter={[12, 12]}>
+            <Col xs={24} md={8}>
+              <Card size="small" hoverable onClick={() => navigate('/fees?tab=fees')}>
+                <Space direction="vertical" size={4} style={{ width: '100%' }}>
+                  <Space style={{ justifyContent: 'space-between', width: '100%' }}>
+                    <Typography.Text strong>
+                      <FileAddOutlined style={{ color: '#1677ff', marginRight: 6 }} />
+                      Phí định kỳ & Đóng góp
+                    </Typography.Text>
+                    <Tag color="blue">v1.0</Tag>
+                  </Space>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    Dịch vụ, Quản lý, Đóng góp tự nguyện
+                  </Typography.Text>
+                  <Typography.Text>
+                    Phải thu: <strong>{formatCurrency(feeBreakdown.v1.phaiThu)}</strong> · Đã thu:{' '}
+                    <strong style={{ color: '#389e0d' }}>{formatCurrency(feeBreakdown.v1.daThu)}</strong>
+                  </Typography.Text>
+                </Space>
+              </Card>
+            </Col>
+
+            <Col xs={24} md={8}>
+              <Card size="small" hoverable onClick={() => navigate('/fees?tab=vehicles')}>
+                <Space direction="vertical" size={4} style={{ width: '100%' }}>
+                  <Space style={{ justifyContent: 'space-between', width: '100%' }}>
+                    <Typography.Text strong>
+                      <CarOutlined style={{ color: '#fa8c16', marginRight: 6 }} />
+                      Phí gửi xe (Xe máy & Ô tô)
+                    </Typography.Text>
+                    <Tag color="orange">Gửi xe</Tag>
+                  </Space>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    {summary?.soXeMay ?? 0} xe máy (70k) · {summary?.soOTo ?? 0} ô tô (1.2tr)
+                  </Typography.Text>
+                  <Typography.Text>
+                    Phải thu: <strong>{formatCurrency(feeBreakdown.parking.phaiThu)}</strong> · Đã thu:{' '}
+                    <strong style={{ color: '#389e0d' }}>{formatCurrency(feeBreakdown.parking.daThu)}</strong>
+                  </Typography.Text>
+                </Space>
+              </Card>
+            </Col>
+
+            <Col xs={24} md={8}>
+              <Card size="small" hoverable onClick={() => navigate('/fees?tab=utilities')}>
+                <Space direction="vertical" size={4} style={{ width: '100%' }}>
+                  <Space style={{ justifyContent: 'space-between', width: '100%' }}>
+                    <Typography.Text strong>
+                      <ThunderboltOutlined style={{ color: '#722ed1', marginRight: 6 }} />
+                      Thu hộ Điện / Nước / Internet
+                    </Typography.Text>
+                    <Tag color="purple">Thu hộ</Tag>
+                  </Space>
+                  <Space size={4} wrap>
+                    <Tag color="gold">Điện: {formatCurrency(feeBreakdown.dien.phaiThu)}</Tag>
+                    <Tag color="blue">Nước: {formatCurrency(feeBreakdown.nuoc.phaiThu)}</Tag>
+                    <Tag color="purple">Mạng: {formatCurrency(feeBreakdown.internet.phaiThu)}</Tag>
+                  </Space>
+                  <Typography.Text>
+                    Tổng phải thu: <strong>{formatCurrency(feeBreakdown.utilities.phaiThu)}</strong> · Đã thu:{' '}
+                    <strong style={{ color: '#389e0d' }}>{formatCurrency(feeBreakdown.utilities.daThu)}</strong>
+                  </Typography.Text>
+                </Space>
+              </Card>
+            </Col>
+          </Row>
+        </Card>
 
         {summary && Number(summary.tongConNo) > 0 && (
           <Alert

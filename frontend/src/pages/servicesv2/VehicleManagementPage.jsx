@@ -48,7 +48,7 @@ const getCurrentMonth = () => {
 
 const getToday = () => new Date().toISOString().slice(0, 10);
 
-export default function VehicleManagementPage() {
+export default function VehicleManagementPage({ embedded = false, onFeeUpdated } = {}) {
   const [vehicles, setVehicles] = useState([]);
   const [apartments, setApartments] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -184,6 +184,7 @@ export default function VehicleManagementPage() {
       const res = await axiosClient.post('/vehicles/generate-fee', payload);
       setFeeResult(res.data);
       message.success(res.message || 'Chốt phí gửi xe thành công');
+      if (onFeeUpdated) onFeeUpdated();
     } catch (err) {
       if (err?.errorFields) return;
       message.error(err.response?.data?.message || 'Chốt phí gửi xe thất bại');
@@ -290,20 +291,36 @@ export default function VehicleManagementPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Quản lý Phương tiện & Tính phí gửi xe (v2.0)"
-        subtitle="Phân hệ TV5 (servicesv2) — Xe máy 70.000đ/tháng, Ô tô 1.200.000đ/tháng"
-        extra={
-          <>
+      {!embedded ? (
+        <PageHeader
+          title="Quản lý Phương tiện & Tính phí gửi xe (v2.0)"
+          subtitle="Phân hệ TV5 (servicesv2) — Xe máy 70.000đ/tháng, Ô tô 1.200.000đ/tháng"
+          extra={
+            <>
+              <Button icon={<CalculatorOutlined />} onClick={openFeeModal}>
+                Chốt phí gửi xe tháng
+              </Button>
+              <Button type="primary" icon={<PlusOutlined />} onClick={openCreateModal}>
+                Thêm phương tiện
+              </Button>
+            </>
+          }
+        />
+      ) : (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
+          <Typography.Text type="secondary">
+            Đơn giá mặc định: <Tag color="cyan">Xe máy: 70.000đ/tháng</Tag> <Tag color="purple">Ô tô: 1.200.000đ/tháng</Tag>
+          </Typography.Text>
+          <Space>
             <Button icon={<CalculatorOutlined />} onClick={openFeeModal}>
               Chốt phí gửi xe tháng
             </Button>
             <Button type="primary" icon={<PlusOutlined />} onClick={openCreateModal}>
               Thêm phương tiện
             </Button>
-          </>
-        }
-      />
+          </Space>
+        </div>
+      )}
 
       <Row gutter={16} style={{ marginBottom: 16 }}>
         <Col xs={24} sm={6}>

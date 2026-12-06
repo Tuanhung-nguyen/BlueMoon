@@ -8,8 +8,6 @@ import {
   HistoryOutlined,
   FileAddOutlined,
   DollarOutlined,
-  CarOutlined,
-  ThunderboltOutlined,
   UserOutlined,
   LogoutOutlined,
 } from '@ant-design/icons';
@@ -22,10 +20,8 @@ const menuItems = [
   { key: '/apartments', icon: <HomeOutlined />, label: 'Căn hộ' },
   { key: '/residents', icon: <TeamOutlined />, label: 'Nhân khẩu' },
   { key: '/movements', icon: <HistoryOutlined />, label: 'Biến động cư trú' },
-  { key: '/fees', icon: <FileAddOutlined />, label: 'Khoản thu' },
+  { key: '/fees', icon: <FileAddOutlined />, label: 'Khoản thu & Dịch vụ' },
   { key: '/payments', icon: <DollarOutlined />, label: 'Thu phí & Công nợ' },
-  { key: '/vehicles', icon: <CarOutlined />, label: 'Phương tiện (v2)' },
-  { key: '/utilities', icon: <ThunderboltOutlined />, label: 'Thu hộ Điện/Nước (v2)' },
   { key: '/statistics', icon: <BarChartOutlined />, label: 'Thống kê & Báo cáo' },
   { key: '/profile', icon: <UserOutlined />, label: 'Tài khoản cá nhân' },
 ];

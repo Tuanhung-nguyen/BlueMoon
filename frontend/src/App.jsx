@@ -13,17 +13,13 @@ import ApartmentListPage from './pages/resident/ApartmentListPage';
 import ResidentListPage from './pages/resident/ResidentListPage';
 import MovementHistoryPage from './pages/resident/MovementHistoryPage';
 
-// TV3: Fee
+// TV3 + TV5: Fee & Services v2 (gộp chung vào Fee)
 import FeeCreatePage from './pages/fee/FeeCreatePage';
 import FeeCollectionPage from './pages/fee/FeeCollectionPage';
 
 // TV4: Statistics
 import DashboardPage from './pages/statistics/DashboardPage';
 import StatisticsReportPage from './pages/statistics/StatisticsReportPage';
-
-// TV5: Services v2
-import VehicleManagementPage from './pages/servicesv2/VehicleManagementPage';
-import UtilityImportPage from './pages/servicesv2/UtilityImportPage';
 
 export default function App() {
   return (
@@ -52,13 +48,11 @@ export default function App() {
         <Route path="residents" element={<ResidentListPage />} />
         <Route path="movements" element={<MovementHistoryPage />} />
 
-        {/* TV3: Fee */}
+        {/* TV3 + TV5: Fee & Services v2 */}
         <Route path="fees" element={<FeeCreatePage />} />
         <Route path="payments" element={<FeeCollectionPage />} />
-
-        {/* TV5: Services v2 */}
-        <Route path="vehicles" element={<VehicleManagementPage />} />
-        <Route path="utilities" element={<UtilityImportPage />} />
+        <Route path="vehicles" element={<Navigate to="/fees?tab=vehicles" replace />} />
+        <Route path="utilities" element={<Navigate to="/fees?tab=utilities" replace />} />
 
         {/* TV1: Profile */}
         <Route path="profile" element={<ProfilePage />} />

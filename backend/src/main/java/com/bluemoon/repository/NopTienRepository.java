@@ -27,6 +27,7 @@ public interface NopTienRepository extends JpaRepository<NopTien, Long> {
             JOIN FETCH n.canHo c
             WHERE (:thangNam IS NULL OR :thangNam = '' OR k.thangNam = :thangNam)
               AND (:khoanThuId IS NULL OR k.id = :khoanThuId)
+              AND (:nhomPhi IS NULL OR k.nhomPhi = :nhomPhi)
               AND (:maPhong IS NULL OR :maPhong = '' OR LOWER(c.maPhong) LIKE LOWER(CONCAT('%', :maPhong, '%')))
               AND (:trangThai IS NULL OR n.trangThai = :trangThai)
             ORDER BY k.thangNam DESC, c.maPhong ASC, n.id DESC
@@ -34,6 +35,7 @@ public interface NopTienRepository extends JpaRepository<NopTien, Long> {
     List<NopTien> searchPayments(
             @Param("thangNam") String thangNam,
             @Param("khoanThuId") Long khoanThuId,
+            @Param("nhomPhi") FeeGroup nhomPhi,
             @Param("maPhong") String maPhong,
             @Param("trangThai") PaymentStatus trangThai
     );
