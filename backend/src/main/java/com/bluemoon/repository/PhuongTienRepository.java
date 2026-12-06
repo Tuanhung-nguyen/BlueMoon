@@ -1,6 +1,7 @@
 package com.bluemoon.repository;
 
 import com.bluemoon.common.enums.VehicleStatus;
+import com.bluemoon.common.enums.VehicleType;
 import com.bluemoon.entity.PhuongTien;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
@@ -16,4 +17,5 @@ public interface PhuongTienRepository extends JpaRepository<PhuongTien, Long> {
 
     // === TV4: STATISTICS QUERIES ===
     long countByTrangThai(VehicleStatus trangThai);
+    long countByTrangThaiAndLoaiXe(VehicleStatus trangThai, VehicleType loaiXe);
 }

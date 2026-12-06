@@ -35,4 +35,5 @@ public interface CanHoRepository extends JpaRepository<CanHo, Long> {
 
     // === TV4: STATISTICS QUERIES ===
     long countByTrangThai(ApartmentStatus trangThai);
+    List<CanHo> findAllByOrderByMaPhongAsc();
 }

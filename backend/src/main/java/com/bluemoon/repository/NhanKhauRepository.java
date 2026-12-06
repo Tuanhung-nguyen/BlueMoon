@@ -30,4 +30,9 @@ public interface NhanKhauRepository extends JpaRepository<NhanKhau, Long> {
             @Param("trangThaiCuTru") ResidentStatus trangThaiCuTru);
 
     // === TV4: STATISTICS QUERIES ===
+    long countByTrangThaiCuTruNot(ResidentStatus trangThaiCuTru);
+    long countByTrangThaiCuTru(ResidentStatus trangThaiCuTru);
+
+    @Query("SELECT nk.canHo.id, nk.hoTen, nk.soDienThoai, nk.quanHeChuHo FROM NhanKhau nk WHERE nk.trangThaiCuTru <> :daChuyenDi")
+    List<Object[]> findActiveResidentSummaries(@Param("daChuyenDi") ResidentStatus daChuyenDi);
 }
