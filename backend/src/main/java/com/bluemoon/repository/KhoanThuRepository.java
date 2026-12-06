@@ -16,6 +16,19 @@ public interface KhoanThuRepository extends JpaRepository<KhoanThu, Long> {
     // === TV3: FEE QUERIES ===
     List<KhoanThu> findByThangNam(String thangNam);
 
+    @Query("""
+            SELECT k FROM KhoanThu k
+            WHERE (:thangNam IS NULL OR :thangNam = '' OR k.thangNam = :thangNam)
+              AND (:loaiKhoanThu IS NULL OR k.loaiKhoanThu = :loaiKhoanThu)
+              AND (:nhomPhi IS NULL OR k.nhomPhi = :nhomPhi)
+            ORDER BY k.thangNam DESC, k.id DESC
+            """)
+    List<KhoanThu> searchFees(
+            @Param("thangNam") String thangNam,
+            @Param("loaiKhoanThu") FeeCategory loaiKhoanThu,
+            @Param("nhomPhi") FeeGroup nhomPhi
+    );
+
     // === TV4: STATISTICS QUERIES ===
     @Query("SELECT MAX(kt.thangNam) FROM KhoanThu kt")
     Optional<String> findLatestThangNam();
