@@ -25,8 +25,9 @@ public class FeeResponse {
     private LocalDate hanNop;
     private long soHoPhaiNop;
     private long soHoDaNop;
+    private BigDecimal tongTienDaThu;
 
-    public static FeeResponse fromEntity(KhoanThu entity, long totalCount, long paidCount) {
+    public static FeeResponse fromEntity(KhoanThu entity, long totalCount, long paidCount, BigDecimal totalCollected) {
         return FeeResponse.builder()
                 .id(entity.getId())
                 .tenKhoanThu(entity.getTenKhoanThu())
@@ -37,6 +38,7 @@ public class FeeResponse {
                 .hanNop(entity.getHanNop())
                 .soHoPhaiNop(totalCount)
                 .soHoDaNop(paidCount)
+                .tongTienDaThu(totalCollected != null ? totalCollected : BigDecimal.ZERO)
                 .build();
     }
 }

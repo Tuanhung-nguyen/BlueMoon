@@ -89,7 +89,7 @@ public class StatisticsService {
 
         BigDecimal tongPhaiThu = BigDecimal.ZERO;
         BigDecimal tongDaThu = BigDecimal.ZERO;
-        List<Object[]> sumRows = nopTienRepository.sumAmountsByThangNam(targetMonth);
+        List<Object[]> sumRows = nopTienRepository.sumAmountsByThangNam(targetMonth, FeeCategory.BAT_BUOC);
         if (!sumRows.isEmpty() && sumRows.get(0) != null) {
             Object[] row = sumRows.get(0);
             tongPhaiThu = toBigDecimal(row[0]);

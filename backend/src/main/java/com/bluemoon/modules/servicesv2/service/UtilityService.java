@@ -119,12 +119,18 @@ public class UtilityService {
     }
 
     private String buildDefaultFeeName(FeeGroup nhomPhi, String thangNam) {
+        String displayPeriod = formatMonthYear(thangNam);
         return switch (nhomPhi) {
-            case DIEN -> "Thu hộ tiền điện tháng " + thangNam;
-            case NUOC -> "Thu hộ tiền nước tháng " + thangNam;
-            case INTERNET -> "Thu hộ tiền Internet tháng " + thangNam;
-            default -> "Thu hộ " + nhomPhi.name() + " tháng " + thangNam;
+            case DIEN -> "Thu hộ tiền điện tháng " + displayPeriod;
+            case NUOC -> "Thu hộ tiền nước tháng " + displayPeriod;
+            case INTERNET -> "Thu hộ tiền Internet tháng " + displayPeriod;
+            default -> "Thu hộ " + nhomPhi.name() + " tháng " + displayPeriod;
         };
+    }
+
+    private String formatMonthYear(String thangNam) {
+        String[] parts = thangNam.split("-");
+        return parts.length == 2 ? parts[1] + "/" + parts[0] : thangNam;
     }
 
     private UtilityBillResponse toResponse(NopTien nopTien) {

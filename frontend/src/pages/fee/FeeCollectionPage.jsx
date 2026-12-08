@@ -3,7 +3,7 @@ import {
   Button,
   Card,
   Col,
-  Divider,
+  DatePicker,
   Form,
   Input,
   InputNumber,
@@ -20,6 +20,7 @@ import {
 import {
   CheckCircleOutlined,
   DollarOutlined,
+  HeartOutlined,
   ReloadOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
@@ -56,6 +57,7 @@ export default function FeeCollectionPage() {
 
   const [payments, setPayments] = useState([]);
   const [feeOptions, setFeeOptions] = useState([]);
+  const [apartments, setApartments] = useState([]);
   const [loading, setLoading] = useState(false);
 
   const [filters, setFilters] = useState({
@@ -70,17 +72,61 @@ export default function FeeCollectionPage() {
   const [selectedPayment, setSelectedPayment] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const [voluntaryModalOpen, setVoluntaryModalOpen] = useState(false);
+  const [voluntarySubmitting, setVoluntarySubmitting] = useState(false);
+
   const [form] = Form.useForm();
-  const watchedAmount = Form.useWatch('soTienDaNop', form);
+  const [voluntaryForm] = Form.useForm();
 
   const fetchFeeOptions = useCallback(async () => {
     try {
-      const res = await axiosClient.get('/fees');
-      setFeeOptions(res.data || []);
+      const [feesRes, aptsRes] = await Promise.all([
+        axiosClient.get('/fees'),
+        axiosClient.get('/apartments'),
+      ]);
+      setFeeOptions(feesRes.data || []);
+      setApartments(aptsRes.data || []);
     } catch {
       // Ignore optional dropdown error
     }
   }, []);
+
+  const voluntaryFeeOptions = useMemo(
+    () => feeOptions.filter((f) => f.loaiKhoanThu === 'TU_NGUYEN'),
+    [feeOptions]
+  );
+
+  const openVoluntaryModal = () => {
+    voluntaryForm.resetFields();
+    const defaultFund = voluntaryFeeOptions.find((f) => f.id === filters.khoanThuId) || voluntaryFeeOptions[0];
+    voluntaryForm.setFieldsValue({
+      khoanThuId: defaultFund?.id,
+      soTienDaNop: 100000,
+    });
+    setVoluntaryModalOpen(true);
+  };
+
+  const handleConfirmVoluntary = async (values) => {
+    setVoluntarySubmitting(true);
+    try {
+      await axiosClient.post('/payments/voluntary', {
+        khoanThuId: values.khoanThuId,
+        canHoId: values.canHoId,
+        soTienDaNop: Number(values.soTienDaNop),
+        nguoiNop: values.nguoiNop.trim(),
+      });
+      message.success('Ghi nhận đóng góp tự nguyện thành công');
+      setVoluntaryModalOpen(false);
+      fetchPayments();
+      fetchFeeOptions();
+    } catch (err) {
+      const apiData = err?.response?.data;
+      const detail = apiData?.data && typeof apiData.data === 'object' ? Object.values(apiData.data)[0] : null;
+      message.error(detail || apiData?.message || 'Ghi nhận đóng góp thất bại');
+    } finally {
+      setVoluntarySubmitting(false);
+    }
+  };
 
   const fetchPayments = useCallback(async (overrideFilters) => {
     const active = overrideFilters || filters;
@@ -151,14 +197,6 @@ export default function FeeCollectionPage() {
     setFilters(empty);
     fetchPayments(empty);
   };
-
-  const qrAmount = Math.max(0, Math.round(Number(watchedAmount || 0)));
-  const qrInfo = selectedPayment
-    ? encodeURIComponent(`BM ${selectedPayment.maPhong} ${selectedPayment.thangNam}`)
-    : '';
-  const vietQrUrl = selectedPayment
-    ? `https://img.vietqr.io/image/MB-0901234567-compact2.png?amount=${qrAmount}&addInfo=${qrInfo}`
-    : '';
 
   const columns = [
     { title: 'Phòng', dataIndex: 'maPhong', width: 90, render: (v) => <strong>{v}</strong> },
@@ -232,6 +270,16 @@ export default function FeeCollectionPage() {
       <PageHeader
         title="Thu phí & Quản lý Công nợ hộ gia đình"
         subtitle="Tra cứu công nợ theo tháng / căn hộ và xác nhận thu tiền (TV3 - fee)"
+        extra={
+          <Button
+            type="primary"
+            icon={<HeartOutlined />}
+            onClick={openVoluntaryModal}
+            disabled={voluntaryFeeOptions.length === 0}
+          >
+            Ghi nhận đóng góp tự nguyện
+          </Button>
+        }
       />
 
       <Row gutter={16} style={{ marginBottom: 16 }}>
@@ -263,25 +311,19 @@ export default function FeeCollectionPage() {
       </Row>
 
       <Space wrap style={{ marginBottom: 16 }}>
-        <Input
-          placeholder="Tháng năm (VD: 2026-11)"
-          value={filters.thangNam}
-          onChange={(e) => setFilters((prev) => ({ ...prev, thangNam: e.target.value }))}
-          style={{ width: 170 }}
+        <DatePicker
+          picker="month"
+          format="YYYY-MM"
+          placeholder="Chọn tháng/năm"
+          value={filters.thangNam ? dayjs(filters.thangNam, 'YYYY-MM') : null}
+          onChange={(date) =>
+            setFilters((prev) => ({
+              ...prev,
+              thangNam: date ? date.format('YYYY-MM') : '',
+            }))
+          }
+          style={{ width: 165 }}
           allowClear
-        />
-        <Select
-          placeholder="Chọn khoản thu"
-          value={filters.khoanThuId}
-          onChange={(val) => setFilters((prev) => ({ ...prev, khoanThuId: val }))}
-          style={{ width: 250 }}
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          options={feeOptions.map((f) => ({
-            value: f.id,
-            label: `${f.tenKhoanThu} (${f.thangNam})`,
-          }))}
         />
         <Select
           placeholder="Nhóm phí"
@@ -333,84 +375,151 @@ export default function FeeCollectionPage() {
         open={payModalOpen}
         onCancel={() => setPayModalOpen(false)}
         footer={null}
-        width={640}
+        width={480}
         destroyOnClose
       >
         {selectedPayment && (
-          <Row gutter={24} align="middle">
-            <Col xs={24} md={14}>
-              <Typography.Paragraph style={{ marginBottom: 12 }}>
-                <strong>Khoản thu:</strong> {selectedPayment.tenKhoanThu} ({selectedPayment.thangNam})
-                <br />
-                <strong>Loại:</strong>{' '}
-                {selectedPayment.loaiKhoanThu === 'BAT_BUOC'
-                  ? `Bắt buộc — Phải nộp ${formatCurrency(selectedPayment.soTienPhaiNop)}`
-                  : 'Đóng góp tự nguyện'}
-              </Typography.Paragraph>
+          <div>
+            <Typography.Paragraph style={{ marginBottom: 12 }}>
+              <strong>Khoản thu:</strong> {selectedPayment.tenKhoanThu} ({selectedPayment.thangNam})
+              <br />
+              <strong>Loại:</strong>{' '}
+              {selectedPayment.loaiKhoanThu === 'BAT_BUOC'
+                ? `Bắt buộc — Phải nộp ${formatCurrency(selectedPayment.soTienPhaiNop)}`
+                : 'Đóng góp tự nguyện'}
+            </Typography.Paragraph>
 
-              <Form form={form} layout="vertical" onFinish={handleConfirmPay}>
-                <Form.Item
-                  label="Số tiền thu (VNĐ)"
-                  name="soTienDaNop"
-                  rules={[
-                    { required: true, message: 'Vui lòng nhập số tiền thu' },
-                    {
-                      validator: (_, val) => {
-                        if (val == null || Number(val) <= 0) {
-                          return Promise.reject(new Error('Số tiền phải lớn hơn 0'));
-                        }
-                        if (
-                          selectedPayment.loaiKhoanThu === 'BAT_BUOC' &&
-                          Number(val) < Number(selectedPayment.soTienPhaiNop)
-                        ) {
-                          return Promise.reject(new Error('Không được nhỏ hơn số tiền phải nộp'));
-                        }
-                        return Promise.resolve();
-                      },
+            <Form form={form} layout="vertical" onFinish={handleConfirmPay}>
+              <Form.Item
+                label="Số tiền thu (VNĐ)"
+                name="soTienDaNop"
+                rules={[
+                  { required: true, message: 'Vui lòng nhập số tiền thu' },
+                  {
+                    validator: (_, val) => {
+                      if (val == null || Number(val) <= 0) {
+                        return Promise.reject(new Error('Số tiền phải lớn hơn 0'));
+                      }
+                      if (
+                        selectedPayment.loaiKhoanThu === 'BAT_BUOC' &&
+                        Number(val) < Number(selectedPayment.soTienPhaiNop)
+                      ) {
+                        return Promise.reject(new Error('Không được nhỏ hơn số tiền phải nộp'));
+                      }
+                      return Promise.resolve();
                     },
-                  ]}
-                >
-                  <InputNumber
-                    style={{ width: '100%' }}
-                    min={1000}
-                    step={10000}
-                    formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-                    parser={(v) => v?.replace(/,/g, '')}
-                  />
-                </Form.Item>
+                  },
+                ]}
+              >
+                <InputNumber
+                  style={{ width: '100%' }}
+                  min={1000}
+                  step={10000}
+                  formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+                  parser={(v) => v?.replace(/,/g, '')}
+                />
+              </Form.Item>
 
-                <Form.Item
-                  label="Họ tên người nộp"
-                  name="nguoiNop"
-                  rules={[{ required: true, message: 'Vui lòng nhập tên người nộp' }]}
-                >
-                  <Input placeholder="Ví dụ: Trần Văn Minh" />
-                </Form.Item>
+              <Form.Item
+                label="Họ tên người nộp"
+                name="nguoiNop"
+                rules={[{ required: true, message: 'Vui lòng nhập tên người nộp' }]}
+              >
+                <Input placeholder="Ví dụ: Trần Văn Minh" />
+              </Form.Item>
 
-                <Form.Item style={{ marginBottom: 0 }}>
-                  <Space>
-                    <Button onClick={() => setPayModalOpen(false)}>Hủy</Button>
-                    <Button type="primary" htmlType="submit" loading={submitting}>
-                      Xác nhận đã thu
-                    </Button>
-                  </Space>
-                </Form.Item>
-              </Form>
-            </Col>
-
-            <Col xs={24} md={10} style={{ textAlign: 'center' }}>
-              <Divider style={{ margin: '8px 0' }}>Mã QR VietQR</Divider>
-              <img
-                src={vietQrUrl}
-                alt="VietQR Payment"
-                style={{ width: '100%', maxWidth: 210, borderRadius: 8, border: '1px solid #f0f0f0' }}
-              />
-              <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 6 }}>
-                Quét mã để chuyển khoản {formatCurrency(qrAmount)}
-              </Typography.Text>
-            </Col>
-          </Row>
+              <Form.Item style={{ marginBottom: 0 }}>
+                <Space>
+                  <Button onClick={() => setPayModalOpen(false)}>Hủy</Button>
+                  <Button type="primary" htmlType="submit" loading={submitting}>
+                    Xác nhận đã thu
+                  </Button>
+                </Space>
+              </Form.Item>
+            </Form>
+          </div>
         )}
+      </Modal>
+
+      <Modal
+        title="Ghi nhận đóng góp quỹ tự nguyện"
+        open={voluntaryModalOpen}
+        onCancel={() => setVoluntaryModalOpen(false)}
+        footer={null}
+        destroyOnClose
+      >
+        <Form form={voluntaryForm} layout="vertical" onFinish={handleConfirmVoluntary}>
+          <Form.Item
+            label="Quỹ đóng góp"
+            name="khoanThuId"
+            rules={[{ required: true, message: 'Vui lòng chọn quỹ đóng góp' }]}
+          >
+            <Select
+              placeholder="Chọn quỹ tự nguyện"
+              showSearch
+              optionFilterProp="label"
+              options={voluntaryFeeOptions.map((f) => ({
+                value: f.id,
+                label: `${f.tenKhoanThu} (${f.thangNam})`,
+              }))}
+            />
+          </Form.Item>
+
+          <Form.Item
+            label="Căn hộ đóng góp"
+            name="canHoId"
+            rules={[{ required: true, message: 'Vui lòng chọn căn hộ' }]}
+          >
+            <Select
+              placeholder="Chọn mã phòng (VD: P0601)"
+              showSearch
+              optionFilterProp="label"
+              options={apartments.map((a) => ({
+                value: a.id,
+                label: `${a.maPhong}${a.chuHo ? ` — ${a.chuHo}` : ''} (Tầng ${a.tang})`,
+              }))}
+            />
+          </Form.Item>
+
+          <Form.Item
+            label="Số tiền đóng góp (VNĐ)"
+            name="soTienDaNop"
+            rules={[
+              { required: true, message: 'Vui lòng nhập số tiền đóng góp' },
+              {
+                validator: (_, val) =>
+                  val != null && Number(val) > 0
+                    ? Promise.resolve()
+                    : Promise.reject(new Error('Số tiền phải lớn hơn 0')),
+              },
+            ]}
+          >
+            <InputNumber
+              style={{ width: '100%' }}
+              min={1000}
+              step={10000}
+              formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+              parser={(v) => v?.replace(/,/g, '')}
+            />
+          </Form.Item>
+
+          <Form.Item
+            label="Họ tên người nộp"
+            name="nguoiNop"
+            rules={[{ required: true, message: 'Vui lòng nhập tên người nộp' }]}
+          >
+            <Input placeholder="Ví dụ: Lê Thị Hoa" />
+          </Form.Item>
+
+          <Form.Item style={{ marginBottom: 0 }}>
+            <Space>
+              <Button onClick={() => setVoluntaryModalOpen(false)}>Hủy</Button>
+              <Button type="primary" htmlType="submit" loading={voluntarySubmitting}>
+                Lưu đóng góp
+              </Button>
+            </Space>
+          </Form.Item>
+        </Form>
       </Modal>
     </div>
   );

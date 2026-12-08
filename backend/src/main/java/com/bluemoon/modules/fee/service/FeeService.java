@@ -40,17 +40,24 @@ public class FeeService {
     @Transactional
     public FeeResponse createFee(FeeRequest request) {
         BigDecimal normalizedDonGia = normalizeAndValidateDonGia(request);
+        String normalizedThangNam = request.getThangNam().trim();
+        String resolvedName = resolveFeeName(request.getNhomPhi(), normalizedThangNam, request.getTenKhoanThu());
 
         KhoanThu khoanThu = KhoanThu.builder()
-                .tenKhoanThu(request.getTenKhoanThu().trim())
+                .tenKhoanThu(resolvedName)
                 .loaiKhoanThu(request.getLoaiKhoanThu())
                 .nhomPhi(request.getNhomPhi())
                 .donGia(normalizedDonGia)
-                .thangNam(request.getThangNam().trim())
+                .thangNam(normalizedThangNam)
                 .hanNop(request.getHanNop())
                 .build();
 
         KhoanThu saved = khoanThuRepository.save(khoanThu);
+
+        // Khoản thu tự nguyện không tự sinh công nợ cho tất cả căn hộ; chỉ ghi nhận khi có hộ đến đóng góp
+        if (saved.getLoaiKhoanThu() == FeeCategory.TU_NGUYEN) {
+            return FeeResponse.fromEntity(saved, 0, 0, BigDecimal.ZERO);
+        }
 
         List<CanHo> occupiedApartments = canHoRepository.findByTrangThai(ApartmentStatus.DANG_O);
         List<NopTien> generatedPayments = occupiedApartments.stream()
@@ -67,7 +74,7 @@ public class FeeService {
             nopTienRepository.saveAll(generatedPayments);
         }
 
-        return FeeResponse.fromEntity(saved, generatedPayments.size(), 0);
+        return FeeResponse.fromEntity(saved, generatedPayments.size(), 0, BigDecimal.ZERO);
     }
 
     @Transactional
@@ -86,11 +93,14 @@ public class FeeService {
             throw new IllegalArgumentException("Không thể thay đổi loại khoản thu, nhóm phí hoặc đơn giá khi đã có hộ nộp tiền");
         }
 
-        khoanThu.setTenKhoanThu(request.getTenKhoanThu().trim());
+        String normalizedThangNam = request.getThangNam().trim();
+        String resolvedName = resolveFeeName(request.getNhomPhi(), normalizedThangNam, request.getTenKhoanThu());
+
+        khoanThu.setTenKhoanThu(resolvedName);
         khoanThu.setLoaiKhoanThu(request.getLoaiKhoanThu());
         khoanThu.setNhomPhi(request.getNhomPhi());
         khoanThu.setDonGia(normalizedDonGia);
-        khoanThu.setThangNam(request.getThangNam().trim());
+        khoanThu.setThangNam(normalizedThangNam);
         khoanThu.setHanNop(request.getHanNop());
 
         KhoanThu updated = khoanThuRepository.save(khoanThu);
@@ -130,7 +140,8 @@ public class FeeService {
     private FeeResponse toFeeResponse(KhoanThu khoanThu) {
         long totalCount = nopTienRepository.countByKhoanThuId(khoanThu.getId());
         long paidCount = nopTienRepository.countByKhoanThuIdAndTrangThai(khoanThu.getId(), PaymentStatus.DA_NOP);
-        return FeeResponse.fromEntity(khoanThu, totalCount, paidCount);
+        BigDecimal totalCollected = nopTienRepository.sumPaidAmountByKhoanThuId(khoanThu.getId(), PaymentStatus.DA_NOP);
+        return FeeResponse.fromEntity(khoanThu, totalCount, paidCount, totalCollected);
     }
 
     private BigDecimal normalizeAndValidateDonGia(FeeRequest request) {
@@ -161,5 +172,25 @@ public class FeeService {
             return BigDecimal.ZERO;
         }
         return canHo.getDienTich().multiply(donGia).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private String resolveFeeName(FeeGroup nhomPhi, String thangNam, String customName) {
+        if (nhomPhi == FeeGroup.DONG_GOP) {
+            if (customName == null || customName.isBlank()) {
+                throw new IllegalArgumentException("Tên quỹ đóng góp tự nguyện không được để trống");
+            }
+            return customName.trim();
+        }
+        String[] parts = thangNam.split("-");
+        String displayPeriod = parts.length == 2 ? parts[1] + "/" + parts[0] : thangNam;
+        return switch (nhomPhi) {
+            case DICH_VU -> "Phí dịch vụ chung cư tháng " + displayPeriod;
+            case QUAN_LY -> "Phí quản lý chung cư tháng " + displayPeriod;
+            case GUI_XE -> "Phí gửi xe tháng " + displayPeriod;
+            case DIEN -> "Thu hộ tiền điện tháng " + displayPeriod;
+            case NUOC -> "Thu hộ tiền nước tháng " + displayPeriod;
+            case INTERNET -> "Thu hộ tiền Internet tháng " + displayPeriod;
+            default -> customName != null ? customName.trim() : nhomPhi.name() + " tháng " + displayPeriod;
+        };
     }
 }

@@ -383,7 +383,7 @@ export default function DashboardPage() {
           <Col xs={24} sm={12} lg={6}>
             <Card hoverable style={{ height: '100%' }}>
               <Statistic
-                title={`Tiến độ thu phí (${thangNam || '...'})`}
+                title={`Tiến độ thu phí bắt buộc (${thangNam || '...'})`}
                 value={summary?.tyLeHoanThanh ?? 0}
                 precision={2}
                 prefix={

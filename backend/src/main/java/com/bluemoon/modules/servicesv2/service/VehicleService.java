@@ -117,7 +117,7 @@ public class VehicleService {
 
         KhoanThu khoanThu = khoanThuRepository.findFirstByNhomPhiAndThangNam(FeeGroup.GUI_XE, thangNam)
                 .orElseGet(() -> KhoanThu.builder()
-                        .tenKhoanThu("Phí gửi xe tháng " + thangNam)
+                        .tenKhoanThu("Phí gửi xe tháng " + formatMonthYear(thangNam))
                         .loaiKhoanThu(FeeCategory.BAT_BUOC)
                         .nhomPhi(FeeGroup.GUI_XE)
                         .donGia(BigDecimal.ZERO)
@@ -199,6 +199,11 @@ public class VehicleService {
 
     private String normalizeBienSo(String bienSo) {
         return bienSo.trim().toUpperCase();
+    }
+
+    private String formatMonthYear(String thangNam) {
+        String[] parts = thangNam.split("-");
+        return parts.length == 2 ? parts[1] + "/" + parts[0] : thangNam;
     }
 
     private VehicleResponse toResponse(PhuongTien vehicle) {

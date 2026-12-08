@@ -19,7 +19,6 @@ import java.time.LocalDate;
 @AllArgsConstructor
 public class FeeRequest {
 
-    @NotBlank(message = "Tên khoản thu không được để trống")
     @Size(max = 200, message = "Tên khoản thu tối đa 200 ký tự")
     private String tenKhoanThu;
 

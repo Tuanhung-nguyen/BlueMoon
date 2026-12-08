@@ -56,6 +56,26 @@ function formatCurrency(value) {
   return `${Number(value).toLocaleString('vi-VN')} đ`;
 }
 
+function buildAutoFeeName(nhomPhi, thangNamDayjs) {
+  const displayPeriod = thangNamDayjs ? thangNamDayjs.format('MM/YYYY') : 'MM/YYYY';
+  switch (nhomPhi) {
+    case 'DICH_VU':
+      return `Phí dịch vụ chung cư tháng ${displayPeriod}`;
+    case 'QUAN_LY':
+      return `Phí quản lý chung cư tháng ${displayPeriod}`;
+    case 'GUI_XE':
+      return `Phí gửi xe tháng ${displayPeriod}`;
+    case 'DIEN':
+      return `Thu hộ tiền điện tháng ${displayPeriod}`;
+    case 'NUOC':
+      return `Thu hộ tiền nước tháng ${displayPeriod}`;
+    case 'INTERNET':
+      return `Thu hộ tiền Internet tháng ${displayPeriod}`;
+    default:
+      return '';
+  }
+}
+
 export default function FeeCreatePage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -75,8 +95,10 @@ export default function FeeCreatePage() {
   });
 
   const [form] = Form.useForm();
-  const selectedCategory = Form.useWatch('loaiKhoanThu', form);
   const selectedGroup = Form.useWatch('nhomPhi', form);
+  const selectedMonth = Form.useWatch('thangNam', form);
+  const derivedCategory = selectedGroup === 'DONG_GOP' ? 'TU_NGUYEN' : 'BAT_BUOC';
+  const autoFeeName = buildAutoFeeName(selectedGroup, selectedMonth);
 
   const handleTabChange = (key) => {
     if (key === 'fees') {
@@ -111,10 +133,9 @@ export default function FeeCreatePage() {
     setEditingFee(null);
     form.resetFields();
     form.setFieldsValue({
-      loaiKhoanThu: 'BAT_BUOC',
       nhomPhi: 'DICH_VU',
       donGia: 5000,
-      thangNam: dayjs().format('YYYY-MM'),
+      thangNam: dayjs(),
     });
     setModalOpen(true);
   };
@@ -123,10 +144,9 @@ export default function FeeCreatePage() {
     setEditingFee(record);
     form.setFieldsValue({
       tenKhoanThu: record.tenKhoanThu,
-      loaiKhoanThu: record.loaiKhoanThu,
       nhomPhi: record.nhomPhi,
       donGia: Number(record.donGia || 0),
-      thangNam: record.thangNam,
+      thangNam: record.thangNam ? dayjs(record.thangNam, 'YYYY-MM') : null,
       hanNop: record.hanNop ? dayjs(record.hanNop) : null,
     });
     setModalOpen(true);
@@ -135,12 +155,17 @@ export default function FeeCreatePage() {
   const handleSubmit = async (values) => {
     setSubmitting(true);
     try {
+      const loaiKhoanThu = values.nhomPhi === 'DONG_GOP' ? 'TU_NGUYEN' : 'BAT_BUOC';
+      const tenKhoanThu =
+        loaiKhoanThu === 'TU_NGUYEN'
+          ? values.tenKhoanThu.trim()
+          : buildAutoFeeName(values.nhomPhi, values.thangNam);
       const payload = {
-        tenKhoanThu: values.tenKhoanThu.trim(),
-        loaiKhoanThu: values.loaiKhoanThu,
+        tenKhoanThu,
+        loaiKhoanThu,
         nhomPhi: values.nhomPhi,
-        donGia: values.loaiKhoanThu === 'TU_NGUYEN' ? 0 : Number(values.donGia || 0),
-        thangNam: values.thangNam.trim(),
+        donGia: loaiKhoanThu === 'TU_NGUYEN' ? 0 : Number(values.donGia || 0),
+        thangNam: values.thangNam ? values.thangNam.format('YYYY-MM') : '',
         hanNop: values.hanNop ? values.hanNop.format('YYYY-MM-DD') : null,
       };
 
@@ -149,7 +174,11 @@ export default function FeeCreatePage() {
         message.success('Cập nhật khoản thu thành công');
       } else {
         await axiosClient.post('/fees', payload);
-        message.success('Tạo khoản thu và sinh công nợ thành công');
+        message.success(
+          loaiKhoanThu === 'TU_NGUYEN'
+            ? 'Tạo quỹ đóng góp tự nguyện thành công'
+            : 'Tạo khoản thu và sinh công nợ thành công'
+        );
       }
 
       setModalOpen(false);
@@ -223,13 +252,18 @@ export default function FeeCreatePage() {
       render: (val) => (val ? dayjs(val).format('DD/MM/YYYY') : '—'),
     },
     {
-      title: 'Tiến độ nộp',
-      width: 120,
-      render: (_, record) => (
-        <Tag color={record.soHoDaNop === record.soHoPhaiNop && record.soHoPhaiNop > 0 ? 'green' : 'default'}>
-          {record.soHoDaNop} / {record.soHoPhaiNop} hộ
-        </Tag>
-      ),
+      title: 'Tiến độ / Đã thu',
+      width: 145,
+      render: (_, record) =>
+        record.loaiKhoanThu === 'TU_NGUYEN' ? (
+          <Tag color="purple">
+            {formatCurrency(record.tongTienDaThu)}
+          </Tag>
+        ) : (
+          <Tag color={record.soHoDaNop === record.soHoPhaiNop && record.soHoPhaiNop > 0 ? 'green' : 'default'}>
+            {record.soHoDaNop} / {record.soHoPhaiNop} hộ
+          </Tag>
+        ),
     },
     {
       title: 'Thao tác',
@@ -283,11 +317,18 @@ export default function FeeCreatePage() {
     <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
         <Space wrap>
-          <Input
-            placeholder="Tháng năm (VD: 2026-11)"
-            value={filters.thangNam}
-            onChange={(e) => setFilters((prev) => ({ ...prev, thangNam: e.target.value }))}
-            style={{ width: 180 }}
+          <DatePicker
+            picker="month"
+            format="YYYY-MM"
+            placeholder="Chọn tháng/năm"
+            value={filters.thangNam ? dayjs(filters.thangNam, 'YYYY-MM') : null}
+            onChange={(date) =>
+              setFilters((prev) => ({
+                ...prev,
+                thangNam: date ? date.format('YYYY-MM') : '',
+              }))
+            }
+            style={{ width: 165 }}
             allowClear
           />
           <Select
@@ -394,59 +435,45 @@ export default function FeeCreatePage() {
           onFinish={handleSubmit}
           onValuesChange={(changed) => {
             if (changed.nhomPhi === 'DONG_GOP') {
-              form.setFieldsValue({ loaiKhoanThu: 'TU_NGUYEN', donGia: 0 });
-            } else if (changed.nhomPhi === 'DICH_VU' || changed.nhomPhi === 'QUAN_LY') {
-              form.setFieldsValue({ loaiKhoanThu: 'BAT_BUOC' });
+              form.setFieldsValue({ donGia: 0 });
             }
           }}
         >
           <Form.Item
-            label="Tên khoản thu"
-            name="tenKhoanThu"
-            rules={[{ required: true, message: 'Vui lòng nhập tên khoản thu' }]}
+            label="Nhóm phí"
+            name="nhomPhi"
+            rules={[{ required: true, message: 'Chọn nhóm phí' }]}
           >
-            <Input placeholder="Ví dụ: Phí dịch vụ chung cư tháng 12/2026" />
+            <Select
+              disabled={isEditingV2}
+              options={
+                isEditingV2
+                  ? Object.entries(FEE_GROUP_META).map(([value, meta]) => ({
+                      value,
+                      label: `${meta.label} (${value})`,
+                    }))
+                  : [
+                      { value: 'DICH_VU', label: 'Phí dịch vụ (Bắt buộc)' },
+                      { value: 'QUAN_LY', label: 'Phí quản lý (Bắt buộc)' },
+                      { value: 'DONG_GOP', label: 'Đóng góp quỹ (Tự nguyện)' },
+                    ]
+              }
+            />
           </Form.Item>
 
-          <Space style={{ width: '100%' }} size="middle">
+          {derivedCategory === 'TU_NGUYEN' ? (
             <Form.Item
-              label="Nhóm phí"
-              name="nhomPhi"
-              rules={[{ required: true, message: 'Chọn nhóm phí' }]}
-              style={{ width: 220 }}
+              label="Tên quỹ đóng góp"
+              name="tenKhoanThu"
+              rules={[{ required: true, message: 'Vui lòng nhập tên quỹ đóng góp' }]}
             >
-              <Select
-                disabled={isEditingV2}
-                options={
-                  isEditingV2
-                    ? Object.entries(FEE_GROUP_META).map(([value, meta]) => ({
-                        value,
-                        label: `${meta.label} (${value})`,
-                      }))
-                    : [
-                        { value: 'DICH_VU', label: 'Phí dịch vụ (DICH_VU)' },
-                        { value: 'QUAN_LY', label: 'Phí quản lý (QUAN_LY)' },
-                        { value: 'DONG_GOP', label: 'Đóng góp (DONG_GOP)' },
-                      ]
-                }
-              />
+              <Input placeholder="Ví dụ: Quỹ vì người nghèo năm 2026" />
             </Form.Item>
-
-            <Form.Item
-              label="Loại khoản thu"
-              name="loaiKhoanThu"
-              rules={[{ required: true, message: 'Chọn loại khoản thu' }]}
-              style={{ width: 220 }}
-            >
-              <Select
-                disabled={isEditingV2}
-                options={[
-                  { value: 'BAT_BUOC', label: 'Bắt buộc' },
-                  { value: 'TU_NGUYEN', label: 'Tự nguyện' },
-                ]}
-              />
+          ) : (
+            <Form.Item label="Tên khoản thu (tự động tạo theo nhóm phí & tháng)">
+              <Input value={autoFeeName} disabled />
             </Form.Item>
-          </Space>
+          )}
 
           <Form.Item
             label="Đơn giá (VNĐ / m²)"
@@ -454,7 +481,7 @@ export default function FeeCreatePage() {
             rules={[
               {
                 validator: (_, val) => {
-                  if (selectedCategory === 'TU_NGUYEN' || V2_GROUPS.has(selectedGroup)) {
+                  if (derivedCategory === 'TU_NGUYEN' || V2_GROUPS.has(selectedGroup)) {
                     return Promise.resolve();
                   }
                   if (val == null || Number(val) <= 0) {
@@ -469,7 +496,7 @@ export default function FeeCreatePage() {
               style={{ width: '100%' }}
               min={0}
               step={1000}
-              disabled={selectedCategory === 'TU_NGUYEN' || V2_GROUPS.has(selectedGroup)}
+              disabled={derivedCategory === 'TU_NGUYEN' || V2_GROUPS.has(selectedGroup)}
               formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
               parser={(v) => v?.replace(/,/g, '')}
             />
@@ -477,15 +504,12 @@ export default function FeeCreatePage() {
 
           <Space style={{ width: '100%' }} size="middle">
             <Form.Item
-              label="Tháng/Năm (YYYY-MM)"
+              label="Tháng/Năm"
               name="thangNam"
-              rules={[
-                { required: true, message: 'Nhập tháng năm' },
-                { pattern: /^\d{4}-\d{2}$/, message: 'Định dạng YYYY-MM (VD: 2026-11)' },
-              ]}
+              rules={[{ required: true, message: 'Vui lòng chọn tháng/năm' }]}
               style={{ width: 220 }}
             >
-              <Input placeholder="2026-11" />
+              <DatePicker picker="month" format="YYYY-MM" style={{ width: '100%' }} placeholder="Chọn tháng/năm" />
             </Form.Item>
 
             <Form.Item label="Hạn nộp" name="hanNop" style={{ width: 220 }}>

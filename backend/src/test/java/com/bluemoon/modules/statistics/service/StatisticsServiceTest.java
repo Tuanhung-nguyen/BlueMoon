@@ -53,7 +53,7 @@ class StatisticsServiceTest {
         when(phuongTienRepository.countByTrangThaiAndLoaiXe(VehicleStatus.DANG_SU_DUNG, VehicleType.O_TO)).thenReturn(2L);
         when(phuongTienRepository.countByTrangThai(VehicleStatus.DANG_SU_DUNG)).thenReturn(4L);
 
-        when(nopTienRepository.sumAmountsByThangNam("2026-11"))
+        when(nopTienRepository.sumAmountsByThangNam("2026-11", FeeCategory.BAT_BUOC))
                 .thenReturn(Collections.singletonList(new Object[]{
                         new BigDecimal("1316000.00"),
                         new BigDecimal("1106000.00")

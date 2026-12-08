@@ -3,14 +3,20 @@ package com.bluemoon.modules.fee.service;
 import com.bluemoon.common.enums.FeeCategory;
 import com.bluemoon.common.enums.FeeGroup;
 import com.bluemoon.common.enums.PaymentStatus;
+import com.bluemoon.entity.CanHo;
+import com.bluemoon.entity.KhoanThu;
 import com.bluemoon.entity.NopTien;
 import com.bluemoon.modules.fee.dto.PayRequest;
 import com.bluemoon.modules.fee.dto.PaymentResponse;
+import com.bluemoon.modules.fee.dto.VoluntaryPaymentRequest;
+import com.bluemoon.repository.CanHoRepository;
+import com.bluemoon.repository.KhoanThuRepository;
 import com.bluemoon.repository.NopTienRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -20,6 +26,8 @@ import java.util.List;
 public class PaymentService {
 
     private final NopTienRepository nopTienRepository;
+    private final KhoanThuRepository khoanThuRepository;
+    private final CanHoRepository canHoRepository;
 
     @Transactional(readOnly = true)
     public List<PaymentResponse> getPayments(
@@ -55,6 +63,40 @@ public class PaymentService {
         nopTien.setNguoiNop(request.getNguoiNop().trim());
         nopTien.setNgayNop(LocalDateTime.now());
         nopTien.setTrangThai(PaymentStatus.DA_NOP);
+
+        NopTien saved = nopTienRepository.save(nopTien);
+        return PaymentResponse.fromEntity(saved);
+    }
+
+    @Transactional
+    public PaymentResponse recordVoluntaryPayment(VoluntaryPaymentRequest request) {
+        KhoanThu khoanThu = khoanThuRepository.findById(request.getKhoanThuId())
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy quỹ đóng góp"));
+
+        if (khoanThu.getLoaiKhoanThu() != FeeCategory.TU_NGUYEN) {
+            throw new IllegalArgumentException("Chức năng này chỉ áp dụng cho quỹ đóng góp tự nguyện");
+        }
+
+        CanHo canHo = canHoRepository.findById(request.getCanHoId())
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy căn hộ"));
+
+        BigDecimal addedAmount = request.getSoTienDaNop().setScale(2, RoundingMode.HALF_UP);
+
+        NopTien nopTien = nopTienRepository.findByKhoanThuIdAndCanHoId(khoanThu.getId(), canHo.getId())
+                .orElseGet(() -> NopTien.builder()
+                        .khoanThu(khoanThu)
+                        .canHo(canHo)
+                        .soTienPhaiNop(BigDecimal.ZERO)
+                        .soTienDaNop(BigDecimal.ZERO)
+                        .trangThai(PaymentStatus.DA_NOP)
+                        .build());
+
+        BigDecimal currentPaid = nopTien.getSoTienDaNop() != null ? nopTien.getSoTienDaNop() : BigDecimal.ZERO;
+        nopTien.setSoTienPhaiNop(BigDecimal.ZERO);
+        nopTien.setSoTienDaNop(currentPaid.add(addedAmount));
+        nopTien.setTrangThai(PaymentStatus.DA_NOP);
+        nopTien.setNguoiNop(request.getNguoiNop().trim());
+        nopTien.setNgayNop(LocalDateTime.now());
 
         NopTien saved = nopTienRepository.save(nopTien);
         return PaymentResponse.fromEntity(saved);
