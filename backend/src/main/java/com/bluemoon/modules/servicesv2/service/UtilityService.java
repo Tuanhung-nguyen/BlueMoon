@@ -77,7 +77,7 @@ public class UtilityService {
                             .trangThai(PaymentStatus.CHUA_NOP)
                             .build());
 
-            if (nopTien.getId() != null) {
+            if (nopTien.getId() != null && nopTien.getTrangThai() == PaymentStatus.CHUA_NOP) {
                 nopTien.setSoTienPhaiNop(item.getSoTien());
             }
             nopTien = nopTienRepository.save(nopTien);
