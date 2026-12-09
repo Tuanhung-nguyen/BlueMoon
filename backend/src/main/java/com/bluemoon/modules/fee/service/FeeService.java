@@ -18,11 +18,19 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 public class FeeService {
+
+    private static final Set<FeeGroup> V1_FEE_GROUPS = EnumSet.of(
+            FeeGroup.DICH_VU,
+            FeeGroup.QUAN_LY,
+            FeeGroup.DONG_GOP
+    );
 
     private final KhoanThuRepository khoanThuRepository;
     private final NopTienRepository nopTienRepository;
@@ -39,6 +47,11 @@ public class FeeService {
 
     @Transactional
     public FeeResponse createFee(FeeRequest request) {
+        if (!V1_FEE_GROUPS.contains(request.getNhomPhi())) {
+            throw new IllegalArgumentException(
+                    "Nhóm phí v2.0 (" + request.getNhomPhi() + ") phải tạo qua chức năng riêng (Phí gửi xe hoặc Thu hộ Điện/Nước/Internet)"
+            );
+        }
         BigDecimal normalizedDonGia = normalizeAndValidateDonGia(request);
         String normalizedThangNam = request.getThangNam().trim();
         String resolvedName = resolveFeeName(request.getNhomPhi(), normalizedThangNam, request.getTenKhoanThu());
@@ -81,6 +94,12 @@ public class FeeService {
     public FeeResponse updateFee(Long id, FeeRequest request) {
         KhoanThu khoanThu = khoanThuRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy khoản thu"));
+
+        if (!V1_FEE_GROUPS.contains(request.getNhomPhi()) && request.getNhomPhi() != khoanThu.getNhomPhi()) {
+            throw new IllegalArgumentException(
+                    "Không thể chuyển sang nhóm phí v2.0 (" + request.getNhomPhi() + ") qua /api/fees"
+            );
+        }
 
         BigDecimal normalizedDonGia = normalizeAndValidateDonGia(request);
         boolean hasPaid = nopTienRepository.existsByKhoanThuIdAndTrangThai(id, PaymentStatus.DA_NOP);
