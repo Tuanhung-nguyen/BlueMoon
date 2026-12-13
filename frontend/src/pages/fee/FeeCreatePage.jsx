@@ -132,10 +132,12 @@ export default function FeeCreatePage() {
   const openCreateModal = () => {
     setEditingFee(null);
     form.resetFields();
+    const defaultMonth = dayjs();
     form.setFieldsValue({
       nhomPhi: 'DICH_VU',
+      tenKhoanThu: buildAutoFeeName('DICH_VU', defaultMonth),
       donGia: 5000,
-      thangNam: dayjs(),
+      thangNam: defaultMonth,
     });
     setModalOpen(true);
   };
@@ -156,10 +158,9 @@ export default function FeeCreatePage() {
     setSubmitting(true);
     try {
       const loaiKhoanThu = values.nhomPhi === 'DONG_GOP' ? 'TU_NGUYEN' : 'BAT_BUOC';
+      const trimmedName = values.tenKhoanThu ? values.tenKhoanThu.trim() : '';
       const tenKhoanThu =
-        loaiKhoanThu === 'TU_NGUYEN'
-          ? values.tenKhoanThu.trim()
-          : buildAutoFeeName(values.nhomPhi, values.thangNam);
+        trimmedName || buildAutoFeeName(values.nhomPhi, values.thangNam);
       const payload = {
         tenKhoanThu,
         loaiKhoanThu,
@@ -433,9 +434,16 @@ export default function FeeCreatePage() {
           form={form}
           layout="vertical"
           onFinish={handleSubmit}
-          onValuesChange={(changed) => {
+          onValuesChange={(changed, allValues) => {
             if (changed.nhomPhi === 'DONG_GOP') {
-              form.setFieldsValue({ donGia: 0 });
+              form.setFieldsValue({ donGia: 0, tenKhoanThu: editingFee ? allValues.tenKhoanThu : '' });
+            } else if (!editingFee && (changed.nhomPhi || changed.thangNam)) {
+              const nextGroup = allValues.nhomPhi;
+              if (nextGroup && nextGroup !== 'DONG_GOP') {
+                form.setFieldsValue({
+                  tenKhoanThu: buildAutoFeeName(nextGroup, allValues.thangNam),
+                });
+              }
             }
           }}
         >
@@ -461,19 +469,23 @@ export default function FeeCreatePage() {
             />
           </Form.Item>
 
-          {derivedCategory === 'TU_NGUYEN' ? (
-            <Form.Item
-              label="Tên quỹ đóng góp"
-              name="tenKhoanThu"
-              rules={[{ required: true, message: 'Vui lòng nhập tên quỹ đóng góp' }]}
-            >
-              <Input placeholder="Ví dụ: Quỹ vì người nghèo năm 2026" />
-            </Form.Item>
-          ) : (
-            <Form.Item label="Tên khoản thu (tự động tạo theo nhóm phí & tháng)">
-              <Input value={autoFeeName} disabled />
-            </Form.Item>
-          )}
+          <Form.Item
+            label={derivedCategory === 'TU_NGUYEN' ? 'Tên quỹ đóng góp' : 'Tên khoản thu (có thể tự sửa)'}
+            name="tenKhoanThu"
+            rules={
+              derivedCategory === 'TU_NGUYEN'
+                ? [{ required: true, message: 'Vui lòng nhập tên quỹ đóng góp' }]
+                : []
+            }
+          >
+            <Input
+              placeholder={
+                derivedCategory === 'TU_NGUYEN'
+                  ? 'Ví dụ: Quỹ vì người nghèo năm 2026'
+                  : autoFeeName || 'Nhập tên khoản thu hoặc để trống để tự sinh'
+              }
+            />
+          </Form.Item>
 
           <Form.Item
             label="Đơn giá (VNĐ / m²)"

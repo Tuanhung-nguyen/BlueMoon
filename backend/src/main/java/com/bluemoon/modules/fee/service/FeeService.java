@@ -194,22 +194,32 @@ public class FeeService {
     }
 
     private String resolveFeeName(FeeGroup nhomPhi, String thangNam, String customName) {
-        if (nhomPhi == FeeGroup.DONG_GOP) {
-            if (customName == null || customName.isBlank()) {
-                throw new IllegalArgumentException("Tên quỹ đóng góp tự nguyện không được để trống");
-            }
+        if (customName != null && !customName.isBlank()) {
             return customName.trim();
+        }
+        if (nhomPhi == FeeGroup.DONG_GOP) {
+            throw new IllegalArgumentException("Tên quỹ đóng góp tự nguyện không được để trống");
         }
         String[] parts = thangNam.split("-");
         String displayPeriod = parts.length == 2 ? parts[1] + "/" + parts[0] : thangNam;
-        return switch (nhomPhi) {
-            case DICH_VU -> "Phí dịch vụ chung cư tháng " + displayPeriod;
-            case QUAN_LY -> "Phí quản lý chung cư tháng " + displayPeriod;
-            case GUI_XE -> "Phí gửi xe tháng " + displayPeriod;
-            case DIEN -> "Thu hộ tiền điện tháng " + displayPeriod;
-            case NUOC -> "Thu hộ tiền nước tháng " + displayPeriod;
-            case INTERNET -> "Thu hộ tiền Internet tháng " + displayPeriod;
-            default -> customName != null ? customName.trim() : nhomPhi.name() + " tháng " + displayPeriod;
-        };
+        if (nhomPhi == FeeGroup.DICH_VU) {
+            return "Phí dịch vụ chung cư tháng " + displayPeriod;
+        }
+        if (nhomPhi == FeeGroup.QUAN_LY) {
+            return "Phí quản lý chung cư tháng " + displayPeriod;
+        }
+        if (nhomPhi == FeeGroup.GUI_XE) {
+            return "Phí gửi xe tháng " + displayPeriod;
+        }
+        if (nhomPhi == FeeGroup.DIEN) {
+            return "Thu hộ tiền điện tháng " + displayPeriod;
+        }
+        if (nhomPhi == FeeGroup.NUOC) {
+            return "Thu hộ tiền nước tháng " + displayPeriod;
+        }
+        if (nhomPhi == FeeGroup.INTERNET) {
+            return "Thu hộ tiền Internet tháng " + displayPeriod;
+        }
+        return nhomPhi.name() + " tháng " + displayPeriod;
     }
 }

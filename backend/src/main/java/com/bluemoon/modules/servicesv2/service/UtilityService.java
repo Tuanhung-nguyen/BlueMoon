@@ -120,12 +120,16 @@ public class UtilityService {
 
     private String buildDefaultFeeName(FeeGroup nhomPhi, String thangNam) {
         String displayPeriod = formatMonthYear(thangNam);
-        return switch (nhomPhi) {
-            case DIEN -> "Thu hộ tiền điện tháng " + displayPeriod;
-            case NUOC -> "Thu hộ tiền nước tháng " + displayPeriod;
-            case INTERNET -> "Thu hộ tiền Internet tháng " + displayPeriod;
-            default -> "Thu hộ " + nhomPhi.name() + " tháng " + displayPeriod;
-        };
+        if (nhomPhi == FeeGroup.DIEN) {
+            return "Thu hộ tiền điện tháng " + displayPeriod;
+        }
+        if (nhomPhi == FeeGroup.NUOC) {
+            return "Thu hộ tiền nước tháng " + displayPeriod;
+        }
+        if (nhomPhi == FeeGroup.INTERNET) {
+            return "Thu hộ tiền Internet tháng " + displayPeriod;
+        }
+        return "Thu hộ " + nhomPhi.name() + " tháng " + displayPeriod;
     }
 
     private String formatMonthYear(String thangNam) {

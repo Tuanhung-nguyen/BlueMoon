@@ -8,19 +8,23 @@ import {
   Input,
   InputNumber,
   Modal,
+  Popconfirm,
   Row,
   Select,
   Space,
   Statistic,
   Table,
   Tag,
+  Tooltip,
   Typography,
   message,
 } from 'antd';
 import {
-  CheckCircleOutlined,
+  DeleteOutlined,
   DollarOutlined,
+  EditOutlined,
   HeartOutlined,
+  PlusOutlined,
   ReloadOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
@@ -68,15 +72,37 @@ export default function FeeCollectionPage() {
     trangThai: undefined,
   });
 
+  // Quick pay modal (CHUA_NOP -> DA_NOP)
   const [payModalOpen, setPayModalOpen] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // Quick voluntary contribution modal (accumulates donations)
   const [voluntaryModalOpen, setVoluntaryModalOpen] = useState(false);
   const [voluntarySubmitting, setVoluntarySubmitting] = useState(false);
 
+  // Unified Create / Edit payment modal (ALL fee types)
+  const [upsertModalOpen, setUpsertModalOpen] = useState(false);
+  const [editingPayment, setEditingPayment] = useState(null);
+  const [upsertSubmitting, setUpsertSubmitting] = useState(false);
+
   const [form] = Form.useForm();
   const [voluntaryForm] = Form.useForm();
+  const [upsertForm] = Form.useForm();
+
+  const watchedUpsertKhoanThuId = Form.useWatch('khoanThuId', upsertForm);
+  const watchedUpsertTrangThai = Form.useWatch('trangThai', upsertForm);
+  const watchedUpsertRequired = Form.useWatch('soTienPhaiNop', upsertForm);
+
+  const selectedUpsertFee = useMemo(
+    () => feeOptions.find((f) => f.id === watchedUpsertKhoanThuId),
+    [feeOptions, watchedUpsertKhoanThuId]
+  );
+
+  const isUpsertVoluntary = useMemo(() => {
+    if (editingPayment) return editingPayment.loaiKhoanThu === 'TU_NGUYEN';
+    return selectedUpsertFee?.loaiKhoanThu === 'TU_NGUYEN';
+  }, [editingPayment, selectedUpsertFee]);
 
   const fetchFeeOptions = useCallback(async () => {
     try {
@@ -95,38 +121,6 @@ export default function FeeCollectionPage() {
     () => feeOptions.filter((f) => f.loaiKhoanThu === 'TU_NGUYEN'),
     [feeOptions]
   );
-
-  const openVoluntaryModal = () => {
-    voluntaryForm.resetFields();
-    const defaultFund = voluntaryFeeOptions.find((f) => f.id === filters.khoanThuId) || voluntaryFeeOptions[0];
-    voluntaryForm.setFieldsValue({
-      khoanThuId: defaultFund?.id,
-      soTienDaNop: 100000,
-    });
-    setVoluntaryModalOpen(true);
-  };
-
-  const handleConfirmVoluntary = async (values) => {
-    setVoluntarySubmitting(true);
-    try {
-      await axiosClient.post('/payments/voluntary', {
-        khoanThuId: values.khoanThuId,
-        canHoId: values.canHoId,
-        soTienDaNop: Number(values.soTienDaNop),
-        nguoiNop: values.nguoiNop.trim(),
-      });
-      message.success('Ghi nhận đóng góp tự nguyện thành công');
-      setVoluntaryModalOpen(false);
-      fetchPayments();
-      fetchFeeOptions();
-    } catch (err) {
-      const apiData = err?.response?.data;
-      const detail = apiData?.data && typeof apiData.data === 'object' ? Object.values(apiData.data)[0] : null;
-      message.error(detail || apiData?.message || 'Ghi nhận đóng góp thất bại');
-    } finally {
-      setVoluntarySubmitting(false);
-    }
-  };
 
   const fetchPayments = useCallback(async (overrideFilters) => {
     const active = overrideFilters || filters;
@@ -161,6 +155,7 @@ export default function FeeCollectionPage() {
     return { total, paid, unpaid, totalCollected };
   }, [payments]);
 
+  // --- Quick Pay ---
   const openPayModal = (record) => {
     setSelectedPayment(record);
     const defaultAmount =
@@ -183,12 +178,159 @@ export default function FeeCollectionPage() {
       message.success(`Đã xác nhận thu tiền căn hộ ${selectedPayment.maPhong}`);
       setPayModalOpen(false);
       fetchPayments();
+      fetchFeeOptions();
     } catch (err) {
       const apiData = err?.response?.data;
       const detail = apiData?.data && typeof apiData.data === 'object' ? Object.values(apiData.data)[0] : null;
       message.error(detail || apiData?.message || 'Xác nhận thu tiền thất bại');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  // --- Quick Voluntary Donation ---
+  const openVoluntaryModal = () => {
+    voluntaryForm.resetFields();
+    const defaultFund = voluntaryFeeOptions.find((f) => f.id === filters.khoanThuId) || voluntaryFeeOptions[0];
+    voluntaryForm.setFieldsValue({
+      khoanThuId: defaultFund?.id,
+      soTienDaNop: 100000,
+    });
+    setVoluntaryModalOpen(true);
+  };
+
+  const handleConfirmVoluntary = async (values) => {
+    setVoluntarySubmitting(true);
+    try {
+      await axiosClient.post('/payments/voluntary', {
+        khoanThuId: values.khoanThuId,
+        canHoId: values.canHoId,
+        soTienDaNop: Number(values.soTienDaNop),
+        nguoiNop: values.nguoiNop.trim(),
+      });
+      message.success('Ghi nhận đóng góp tự nguyện thành công');
+      setVoluntaryModalOpen(false);
+      fetchPayments();
+      fetchFeeOptions();
+    } catch (err) {
+      const apiData = err?.response?.data;
+      const detail = apiData?.data && typeof apiData.data === 'object' ? Object.values(apiData.data)[0] : null;
+      message.error(detail || apiData?.message || 'Ghi nhận đóng góp thất bại');
+    } finally {
+      setVoluntarySubmitting(false);
+    }
+  };
+
+  // --- Unified Create / Edit / Delete (ALL fee types) ---
+  const openCreatePaymentModal = () => {
+    setEditingPayment(null);
+    upsertForm.resetFields();
+    const defaultFee = feeOptions.find((f) => f.id === filters.khoanThuId) || feeOptions[0];
+    const isVol = defaultFee?.loaiKhoanThu === 'TU_NGUYEN';
+    upsertForm.setFieldsValue({
+      khoanThuId: defaultFee?.id,
+      canHoId: undefined,
+      soTienPhaiNop: 0,
+      trangThai: isVol ? 'DA_NOP' : 'CHUA_NOP',
+      soTienDaNop: isVol ? 100000 : 0,
+      nguoiNop: '',
+    });
+    setUpsertModalOpen(true);
+  };
+
+  const openEditPaymentModal = (record) => {
+    setEditingPayment(record);
+    upsertForm.setFieldsValue({
+      khoanThuId: record.khoanThuId,
+      canHoId: record.canHoId,
+      soTienPhaiNop: Number(record.soTienPhaiNop || 0),
+      trangThai: record.trangThai,
+      soTienDaNop: Number(record.soTienDaNop || 0),
+      nguoiNop: record.nguoiNop || '',
+    });
+    setUpsertModalOpen(true);
+  };
+
+  const handleUpsertValuesChange = (changed, allValues) => {
+    if (!editingPayment && (changed.khoanThuId !== undefined || changed.canHoId !== undefined)) {
+      const fee = feeOptions.find((f) => f.id === allValues.khoanThuId);
+      const apt = apartments.find((a) => a.id === allValues.canHoId);
+      if (fee) {
+        if (fee.loaiKhoanThu === 'TU_NGUYEN') {
+          upsertForm.setFieldsValue({
+            soTienPhaiNop: 0,
+            trangThai: 'DA_NOP',
+            soTienDaNop: allValues.soTienDaNop > 0 ? allValues.soTienDaNop : 100000,
+          });
+        } else {
+          const computed =
+            apt && Number(fee.donGia || 0) > 0
+              ? Math.round(Number(apt.dienTich || 0) * Number(fee.donGia || 0))
+              : Number(allValues.soTienPhaiNop || 0);
+          const nextFields = { soTienPhaiNop: computed };
+          if (changed.khoanThuId !== undefined) {
+            nextFields.trangThai = 'CHUA_NOP';
+            nextFields.soTienDaNop = 0;
+            nextFields.nguoiNop = '';
+          }
+          upsertForm.setFieldsValue(nextFields);
+        }
+      }
+    }
+
+    if (changed.trangThai === 'DA_NOP') {
+      const currentPaid = Number(allValues.soTienDaNop || 0);
+      if (currentPaid <= 0) {
+        const suggested = isUpsertVoluntary ? 100000 : Number(allValues.soTienPhaiNop || 0);
+        upsertForm.setFieldsValue({ soTienDaNop: suggested });
+      }
+    } else if (changed.trangThai === 'CHUA_NOP') {
+      upsertForm.setFieldsValue({ soTienDaNop: 0, nguoiNop: '' });
+    }
+  };
+
+  const handleConfirmUpsert = async (values) => {
+    setUpsertSubmitting(true);
+    try {
+      const isPaid = values.trangThai === 'DA_NOP';
+      const payload = {
+        khoanThuId: values.khoanThuId,
+        canHoId: values.canHoId,
+        soTienPhaiNop: isUpsertVoluntary ? 0 : Number(values.soTienPhaiNop || 0),
+        trangThai: values.trangThai,
+        soTienDaNop: isPaid ? Number(values.soTienDaNop || 0) : 0,
+        nguoiNop: isPaid ? (values.nguoiNop || '').trim() : null,
+      };
+
+      if (editingPayment) {
+        await axiosClient.put(`/payments/${editingPayment.id}`, payload);
+        message.success(`Đã cập nhật bản ghi phòng ${editingPayment.maPhong}`);
+      } else {
+        await axiosClient.post('/payments', payload);
+        message.success('Tạo bản ghi thu phí / công nợ thành công');
+      }
+
+      setUpsertModalOpen(false);
+      setEditingPayment(null);
+      fetchPayments();
+      fetchFeeOptions();
+    } catch (err) {
+      const apiData = err?.response?.data;
+      const detail = apiData?.data && typeof apiData.data === 'object' ? Object.values(apiData.data)[0] : null;
+      message.error(detail || apiData?.message || 'Lưu bản ghi thất bại');
+    } finally {
+      setUpsertSubmitting(false);
+    }
+  };
+
+  const handleDeletePayment = async (record) => {
+    try {
+      await axiosClient.delete(`/payments/${record.id}`);
+      message.success(`Đã xóa bản ghi của phòng ${record.maPhong}`);
+      fetchPayments();
+      fetchFeeOptions();
+    } catch (err) {
+      message.error(err?.response?.data?.message || 'Không thể xóa bản ghi');
     }
   };
 
@@ -227,7 +369,7 @@ export default function FeeCollectionPage() {
     {
       title: 'Trạng thái',
       dataIndex: 'trangThai',
-      width: 110,
+      width: 105,
       render: (val) => {
         const meta = PAYMENT_STATUS_META[val] || { label: val, color: 'default' };
         return <Tag color={meta.color}>{meta.label}</Tag>;
@@ -246,22 +388,43 @@ export default function FeeCollectionPage() {
     },
     {
       title: 'Thao tác',
-      width: 110,
-      render: (_, record) =>
-        record.trangThai === 'CHUA_NOP' ? (
-          <Button
-            type="primary"
-            size="small"
-            icon={<DollarOutlined />}
-            onClick={() => openPayModal(record)}
-          >
-            Thu tiền
-          </Button>
-        ) : (
-          <Tag icon={<CheckCircleOutlined />} color="success">
-            Hoàn tất
-          </Tag>
-        ),
+      width: 195,
+      render: (_, record) => (
+        <Space size={6}>
+          {record.trangThai === 'CHUA_NOP' && (
+            <Tooltip title="Xác nhận thu tiền">
+              <Button
+                type="primary"
+                size="small"
+                icon={<DollarOutlined />}
+                onClick={() => openPayModal(record)}
+              >
+                Thu
+              </Button>
+            </Tooltip>
+          )}
+          <Tooltip title="Chỉnh sửa bản ghi">
+            <Button
+              size="small"
+              icon={<EditOutlined />}
+              onClick={() => openEditPaymentModal(record)}
+            >
+              Sửa
+            </Button>
+          </Tooltip>
+          <Tooltip title="Xóa bản ghi">
+            <Popconfirm
+              title="Xác nhận xóa bản ghi này?"
+              description={`Xóa khoản "${record.tenKhoanThu}" của phòng ${record.maPhong}?`}
+              onConfirm={() => handleDeletePayment(record)}
+              okText="Xóa"
+              cancelText="Hủy"
+            >
+              <Button size="small" danger icon={<DeleteOutlined />} />
+            </Popconfirm>
+          </Tooltip>
+        </Space>
+      ),
     },
   ];
 
@@ -269,16 +432,25 @@ export default function FeeCollectionPage() {
     <div>
       <PageHeader
         title="Thu phí & Quản lý Công nợ hộ gia đình"
-        subtitle="Tra cứu công nợ theo tháng / căn hộ và xác nhận thu tiền (TV3 - fee)"
+        subtitle="Tra cứu, tạo mới, chỉnh sửa, xóa và xác nhận thu tiền cho toàn bộ 7 nhóm phí"
         extra={
-          <Button
-            type="primary"
-            icon={<HeartOutlined />}
-            onClick={openVoluntaryModal}
-            disabled={voluntaryFeeOptions.length === 0}
-          >
-            Ghi nhận đóng góp tự nguyện
-          </Button>
+          <>
+            <Button
+              icon={<HeartOutlined />}
+              onClick={openVoluntaryModal}
+              disabled={voluntaryFeeOptions.length === 0}
+            >
+              Ghi nhận đóng góp
+            </Button>
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={openCreatePaymentModal}
+              disabled={feeOptions.length === 0}
+            >
+              Thêm bản ghi thu phí
+            </Button>
+          </>
         }
       />
 
@@ -370,6 +542,7 @@ export default function FeeCollectionPage() {
         pagination={{ pageSize: 10 }}
       />
 
+      {/* Modal xác nhận thu tiền nhanh */}
       <Modal
         title={`Xác nhận thu tiền — Phòng ${selectedPayment?.maPhong || ''}`}
         open={payModalOpen}
@@ -441,6 +614,172 @@ export default function FeeCollectionPage() {
         )}
       </Modal>
 
+      {/* Modal tạo mới / chỉnh sửa cho TOÀN BỘ bản ghi thu phí & công nợ */}
+      <Modal
+        title={
+          editingPayment
+            ? `Chỉnh sửa bản ghi — Phòng ${editingPayment.maPhong}`
+            : 'Thêm bản ghi thu phí / công nợ mới'
+        }
+        open={upsertModalOpen}
+        onCancel={() => {
+          setUpsertModalOpen(false);
+          setEditingPayment(null);
+        }}
+        footer={null}
+        width={520}
+        destroyOnClose
+      >
+        <Form
+          form={upsertForm}
+          layout="vertical"
+          onFinish={handleConfirmUpsert}
+          onValuesChange={handleUpsertValuesChange}
+        >
+          <Form.Item
+            label="Khoản thu"
+            name="khoanThuId"
+            rules={[{ required: true, message: 'Vui lòng chọn khoản thu' }]}
+          >
+            <Select
+              disabled={Boolean(editingPayment)}
+              placeholder="Chọn khoản thu"
+              showSearch
+              optionFilterProp="label"
+              options={feeOptions.map((f) => ({
+                value: f.id,
+                label: `${f.tenKhoanThu} (${f.thangNam}) — ${FEE_GROUP_META[f.nhomPhi]?.label || f.nhomPhi}`,
+              }))}
+            />
+          </Form.Item>
+
+          <Form.Item
+            label="Căn hộ"
+            name="canHoId"
+            rules={[{ required: true, message: 'Vui lòng chọn căn hộ' }]}
+          >
+            <Select
+              disabled={Boolean(editingPayment)}
+              placeholder="Chọn mã phòng (VD: P0601)"
+              showSearch
+              optionFilterProp="label"
+              options={apartments.map((a) => ({
+                value: a.id,
+                label: `${a.maPhong}${a.chuHo ? ` — ${a.chuHo}` : ''} (Tầng ${a.tang}, ${a.dienTich} m²)`,
+              }))}
+            />
+          </Form.Item>
+
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item
+                label="Số tiền phải nộp (VNĐ)"
+                name="soTienPhaiNop"
+                rules={[
+                  {
+                    validator: (_, val) => {
+                      if (isUpsertVoluntary) return Promise.resolve();
+                      if (val == null || Number(val) < 0) {
+                        return Promise.reject(new Error('Số tiền không được âm'));
+                      }
+                      return Promise.resolve();
+                    },
+                  },
+                ]}
+              >
+                <InputNumber
+                  style={{ width: '100%' }}
+                  min={0}
+                  step={10000}
+                  disabled={isUpsertVoluntary}
+                  formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+                  parser={(v) => v?.replace(/,/g, '')}
+                />
+              </Form.Item>
+            </Col>
+
+            <Col span={12}>
+              <Form.Item
+                label="Trạng thái"
+                name="trangThai"
+                rules={[{ required: true, message: 'Chọn trạng thái' }]}
+              >
+                <Select
+                  options={
+                    isUpsertVoluntary
+                      ? [{ value: 'DA_NOP', label: 'Đã nộp' }]
+                      : [
+                          { value: 'CHUA_NOP', label: 'Chưa nộp' },
+                          { value: 'DA_NOP', label: 'Đã nộp' },
+                        ]
+                  }
+                />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          {watchedUpsertTrangThai === 'DA_NOP' && (
+            <>
+              <Form.Item
+                label="Số tiền đã nộp (VNĐ)"
+                name="soTienDaNop"
+                rules={[
+                  { required: true, message: 'Vui lòng nhập số tiền đã nộp' },
+                  {
+                    validator: (_, val) => {
+                      if (val == null || Number(val) <= 0) {
+                        return Promise.reject(new Error('Số tiền phải lớn hơn 0'));
+                      }
+                      if (
+                        !isUpsertVoluntary &&
+                        Number(watchedUpsertRequired || 0) > 0 &&
+                        Number(val) < Number(watchedUpsertRequired || 0)
+                      ) {
+                        return Promise.reject(new Error('Không được nhỏ hơn số tiền phải nộp'));
+                      }
+                      return Promise.resolve();
+                    },
+                  },
+                ]}
+              >
+                <InputNumber
+                  style={{ width: '100%' }}
+                  min={1000}
+                  step={10000}
+                  formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+                  parser={(v) => v?.replace(/,/g, '')}
+                />
+              </Form.Item>
+
+              <Form.Item
+                label="Họ tên người nộp"
+                name="nguoiNop"
+                rules={[{ required: true, message: 'Vui lòng nhập họ tên người nộp' }]}
+              >
+                <Input placeholder="Ví dụ: Trần Văn Minh" />
+              </Form.Item>
+            </>
+          )}
+
+          <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
+            <Space>
+              <Button
+                onClick={() => {
+                  setUpsertModalOpen(false);
+                  setEditingPayment(null);
+                }}
+              >
+                Hủy
+              </Button>
+              <Button type="primary" htmlType="submit" loading={upsertSubmitting}>
+                {editingPayment ? 'Lưu chỉnh sửa' : 'Tạo bản ghi'}
+              </Button>
+            </Space>
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* Modal ghi nhận nhanh đóng góp tự nguyện (cộng dồn nhiều lần ủng hộ) */}
       <Modal
         title="Ghi nhận đóng góp quỹ tự nguyện"
         open={voluntaryModalOpen}
