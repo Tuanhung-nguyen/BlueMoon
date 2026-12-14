@@ -278,11 +278,18 @@ export default function FeeCollectionPage() {
       }
     }
 
+    if (changed.soTienPhaiNop !== undefined && !isUpsertVoluntary && allValues.trangThai === 'DA_NOP') {
+      upsertForm.setFieldsValue({ soTienDaNop: Number(changed.soTienPhaiNop || 0) });
+    }
+
     if (changed.trangThai === 'DA_NOP') {
-      const currentPaid = Number(allValues.soTienDaNop || 0);
-      if (currentPaid <= 0) {
-        const suggested = isUpsertVoluntary ? 100000 : Number(allValues.soTienPhaiNop || 0);
-        upsertForm.setFieldsValue({ soTienDaNop: suggested });
+      if (!isUpsertVoluntary) {
+        upsertForm.setFieldsValue({ soTienDaNop: Number(allValues.soTienPhaiNop || 0) });
+      } else {
+        const currentPaid = Number(allValues.soTienDaNop || 0);
+        if (currentPaid <= 0) {
+          upsertForm.setFieldsValue({ soTienDaNop: 100000 });
+        }
       }
     } else if (changed.trangThai === 'CHUA_NOP') {
       upsertForm.setFieldsValue({ soTienDaNop: 0, nguoiNop: '' });
@@ -564,7 +571,11 @@ export default function FeeCollectionPage() {
 
             <Form form={form} layout="vertical" onFinish={handleConfirmPay}>
               <Form.Item
-                label="Số tiền thu (VNĐ)"
+                label={
+                  selectedPayment.loaiKhoanThu === 'BAT_BUOC'
+                    ? 'Số tiền thu (VNĐ — cố định theo công nợ)'
+                    : 'Số tiền thu (VNĐ)'
+                }
                 name="soTienDaNop"
                 rules={[
                   { required: true, message: 'Vui lòng nhập số tiền thu' },
@@ -575,9 +586,9 @@ export default function FeeCollectionPage() {
                       }
                       if (
                         selectedPayment.loaiKhoanThu === 'BAT_BUOC' &&
-                        Number(val) < Number(selectedPayment.soTienPhaiNop)
+                        Number(val) !== Number(selectedPayment.soTienPhaiNop)
                       ) {
-                        return Promise.reject(new Error('Không được nhỏ hơn số tiền phải nộp'));
+                        return Promise.reject(new Error('Khoản bắt buộc phải nộp đúng số tiền phải nộp'));
                       }
                       return Promise.resolve();
                     },
@@ -588,6 +599,7 @@ export default function FeeCollectionPage() {
                   style={{ width: '100%' }}
                   min={1000}
                   step={10000}
+                  disabled={selectedPayment.loaiKhoanThu === 'BAT_BUOC'}
                   formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
                   parser={(v) => v?.replace(/,/g, '')}
                 />
@@ -691,7 +703,7 @@ export default function FeeCollectionPage() {
                   style={{ width: '100%' }}
                   min={0}
                   step={10000}
-                  disabled={isUpsertVoluntary}
+                  disabled={isUpsertVoluntary || Boolean(editingPayment)}
                   formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
                   parser={(v) => v?.replace(/,/g, '')}
                 />
@@ -721,7 +733,11 @@ export default function FeeCollectionPage() {
           {watchedUpsertTrangThai === 'DA_NOP' && (
             <>
               <Form.Item
-                label="Số tiền đã nộp (VNĐ)"
+                label={
+                  !isUpsertVoluntary
+                    ? 'Số tiền đã nộp (VNĐ — cố định bằng số phải nộp)'
+                    : 'Số tiền đã nộp (VNĐ)'
+                }
                 name="soTienDaNop"
                 rules={[
                   { required: true, message: 'Vui lòng nhập số tiền đã nộp' },
@@ -733,9 +749,9 @@ export default function FeeCollectionPage() {
                       if (
                         !isUpsertVoluntary &&
                         Number(watchedUpsertRequired || 0) > 0 &&
-                        Number(val) < Number(watchedUpsertRequired || 0)
+                        Number(val) !== Number(watchedUpsertRequired || 0)
                       ) {
-                        return Promise.reject(new Error('Không được nhỏ hơn số tiền phải nộp'));
+                        return Promise.reject(new Error('Khoản bắt buộc phải nộp đúng bằng số tiền phải nộp'));
                       }
                       return Promise.resolve();
                     },
@@ -746,6 +762,7 @@ export default function FeeCollectionPage() {
                   style={{ width: '100%' }}
                   min={1000}
                   step={10000}
+                  disabled={!isUpsertVoluntary}
                   formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
                   parser={(v) => v?.replace(/,/g, '')}
                 />

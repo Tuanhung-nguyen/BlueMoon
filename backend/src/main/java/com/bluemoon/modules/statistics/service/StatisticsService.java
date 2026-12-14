@@ -388,9 +388,10 @@ public class StatisticsService {
         if (phaiThu == null || phaiThu.compareTo(BigDecimal.ZERO) <= 0) {
             return 0.0;
         }
-        return daThu.multiply(BigDecimal.valueOf(100))
+        double rate = daThu.multiply(BigDecimal.valueOf(100))
                 .divide(phaiThu, 2, RoundingMode.HALF_UP)
                 .doubleValue();
+        return Math.min(rate, 100.0);
     }
 
     private BigDecimal toBigDecimal(Object value) {

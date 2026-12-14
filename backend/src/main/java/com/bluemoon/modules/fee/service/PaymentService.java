@@ -55,12 +55,16 @@ public class PaymentService {
             throw new IllegalArgumentException("Khoản thu này đã được xác nhận nộp trước đó");
         }
 
-        if (nopTien.getKhoanThu().getLoaiKhoanThu() == FeeCategory.BAT_BUOC
-                && request.getSoTienDaNop().compareTo(nopTien.getSoTienPhaiNop()) < 0) {
-            throw new IllegalArgumentException("Số tiền nộp không được nhỏ hơn số tiền phải nộp");
+        if (nopTien.getKhoanThu().getLoaiKhoanThu() == FeeCategory.BAT_BUOC) {
+            BigDecimal required = nopTien.getSoTienPhaiNop().setScale(2, RoundingMode.HALF_UP);
+            if (request.getSoTienDaNop() != null
+                    && request.getSoTienDaNop().setScale(2, RoundingMode.HALF_UP).compareTo(required) != 0) {
+                throw new IllegalArgumentException("Khoản thu bắt buộc phải nộp đúng bằng số tiền phải nộp");
+            }
+            nopTien.setSoTienDaNop(required);
+        } else {
+            nopTien.setSoTienDaNop(request.getSoTienDaNop().setScale(2, RoundingMode.HALF_UP));
         }
-
-        nopTien.setSoTienDaNop(request.getSoTienDaNop().setScale(2, RoundingMode.HALF_UP));
         nopTien.setNguoiNop(request.getNguoiNop().trim());
         nopTien.setNgayNop(LocalDateTime.now());
         nopTien.setTrangThai(PaymentStatus.DA_NOP);
@@ -177,10 +181,15 @@ public class PaymentService {
         BigDecimal requiredAmount;
         if (khoanThu.getLoaiKhoanThu() == FeeCategory.TU_NGUYEN) {
             requiredAmount = BigDecimal.ZERO;
-        } else if (request.getSoTienPhaiNop() != null) {
-            requiredAmount = request.getSoTienPhaiNop().setScale(2, RoundingMode.HALF_UP);
         } else {
-            requiredAmount = nopTien.getSoTienPhaiNop() != null ? nopTien.getSoTienPhaiNop() : BigDecimal.ZERO;
+            BigDecimal existingRequired = nopTien.getSoTienPhaiNop() != null
+                    ? nopTien.getSoTienPhaiNop().setScale(2, RoundingMode.HALF_UP)
+                    : BigDecimal.ZERO;
+            if (request.getSoTienPhaiNop() != null
+                    && request.getSoTienPhaiNop().setScale(2, RoundingMode.HALF_UP).compareTo(existingRequired) != 0) {
+                throw new IllegalArgumentException("Không được chỉnh sửa số tiền phải nộp của khoản thu bắt buộc");
+            }
+            requiredAmount = existingRequired;
         }
 
         PaymentStatus targetStatus = request.getTrangThai() != null
@@ -215,10 +224,11 @@ public class PaymentService {
             if (paidAmount.compareTo(BigDecimal.ZERO) <= 0) {
                 throw new IllegalArgumentException("Số tiền đã nộp phải lớn hơn 0 khi trạng thái là Đã nộp");
             }
-            if (khoanThu.getLoaiKhoanThu() == FeeCategory.BAT_BUOC
-                    && requiredAmount.compareTo(BigDecimal.ZERO) > 0
-                    && paidAmount.compareTo(requiredAmount) < 0) {
-                throw new IllegalArgumentException("Số tiền đã nộp không được nhỏ hơn số tiền phải nộp");
+            if (khoanThu.getLoaiKhoanThu() == FeeCategory.BAT_BUOC && requiredAmount.compareTo(BigDecimal.ZERO) > 0) {
+                if (paidAmount.compareTo(requiredAmount) != 0) {
+                    throw new IllegalArgumentException("Khoản thu bắt buộc phải nộp đúng bằng số tiền phải nộp");
+                }
+                paidAmount = requiredAmount;
             }
             if (request.getNguoiNop() == null || request.getNguoiNop().isBlank()) {
                 throw new IllegalArgumentException("Vui lòng nhập họ tên người nộp khi trạng thái là Đã nộp");
